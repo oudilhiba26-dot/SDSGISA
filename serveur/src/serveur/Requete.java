@@ -69,15 +69,7 @@ class Requete {
 
     <T extends Enum<T>> T choix(String nom, Class<T> type) {
         String texte = parametre(nom);
-        return texte == null ? null : lireChoix(texte, type);
-    }
-
-    static <T extends Enum<T>> T lireChoix(String texte, Class<T> type) {
-        try {
-            return Enum.valueOf(type, texte.toUpperCase());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("valeur inconnue : " + texte);
-        }
+        return texte == null ? null : Choix.lire(texte, type);
     }
 
     /** Le corps JSON de la requête. */

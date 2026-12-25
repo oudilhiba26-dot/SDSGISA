@@ -65,13 +65,7 @@ public class ServiceSerresImpl implements ServiceSerres {
     public List<Mesure> listerMesures(String jeton, String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
         utilisateurs.verifier(jeton);
         trouver(serreId);
-        List<Mesure> mesures = new ArrayList<>();
-        try {
-            historique.parcourirMesures(serreId, depuis, jusqua, mesures::add);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        return mesures;
+        return mesures(serreId, depuis, jusqua);
     }
 
     @Override
@@ -82,18 +76,14 @@ public class ServiceSerresImpl implements ServiceSerres {
         Map<String, DoubleSummaryStatistics> calculs = new LinkedHashMap<>();
         Seuils.CAPTEURS.forEach(capteur -> calculs.put(capteur, new DoubleSummaryStatistics()));
         AtomicLong nombreMesures = new AtomicLong();
-        try {
-            historique.parcourirMesures(serreId, depuis, jusqua, m -> {
-                nombreMesures.incrementAndGet();
-                calculs.forEach((capteur, calcul) -> {
-                    if (m.valeur(capteur) != null) {
-                        calcul.accept(m.valeur(capteur));
-                    }
-                });
+        lire(() -> historique.parcourirMesures(serreId, depuis, jusqua, m -> {
+            nombreMesures.incrementAndGet();
+            calculs.forEach((capteur, calcul) -> {
+                if (m.valeur(capteur) != null) {
+                    calcul.accept(m.valeur(capteur));
+                }
             });
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        }));
         Map<String, Statistiques.Capteur> capteurs = new LinkedHashMap<>();
         calculs.forEach((capteur, calcul) -> {
             if (calcul.getCount() > 0) {
@@ -122,11 +112,7 @@ public class ServiceSerresImpl implements ServiceSerres {
         utilisateurs.verifier(jeton);
         verifierFiltre(serreId);
         List<Evenement> evenements = new ArrayList<>();
-        try {
-            historique.parcourirEvenements(serreId, depuis, jusqua, evenements::add);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        lire(() -> historique.parcourirEvenements(serreId, depuis, jusqua, evenements::add));
         return evenements;
     }
 
@@ -181,15 +167,11 @@ public class ServiceSerresImpl implements ServiceSerres {
         verifierFiltre(serreId);
         switch (type) {
             case ALERTES:
-                return historique.csvAlertes(alertesDebutees(serreId, depuis, jusqua));
+                return historique.exporter(type, alertesDebutees(serreId, depuis, jusqua));
             case INTERVENTIONS:
-                return historique.csvInterventions(interventionsCreees(serreId, depuis, jusqua));
+                return historique.exporter(type, interventionsCreees(serreId, depuis, jusqua));
             default:
-                try {
-                    return historique.csvMesures(serreId, depuis, jusqua);
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
+                return historique.exporter(type, mesures(serreId, depuis, jusqua));
         }
     }
 
@@ -227,6 +209,25 @@ public class ServiceSerresImpl implements ServiceSerres {
 
     private FicheSerre fiche(EtatSerre serre) {
         return serre.fiche(alertes.statut(serre.getId()));
+    }
+
+    private interface Lecture {
+        void lire() throws IOException;
+    }
+
+    /** Une erreur du disque devient une erreur interne : l'utilisateur ne peut pas la corriger. */
+    private static void lire(Lecture lecture) {
+        try {
+            lecture.lire();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private List<Mesure> mesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
+        List<Mesure> mesures = new ArrayList<>();
+        lire(() -> historique.parcourirMesures(serreId, depuis, jusqua, mesures::add));
+        return mesures;
     }
 
     private List<Alerte> alertesDebutees(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {

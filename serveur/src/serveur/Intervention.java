@@ -2,12 +2,14 @@ package serveur;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Une demande d'intervention sur une serre.
  * L'objet ne change jamais : passer à l'étape suivante crée une copie.
  */
-public class Intervention implements Serializable {
+public class Intervention implements Exportable, Serializable {
     private static final long serialVersionUID = 1L;
 
     private final int numero;
@@ -65,6 +67,19 @@ public class Intervention implements Serializable {
 
     public LocalDateTime getDernierChangement() {
         return dernierChangement;
+    }
+
+    @Override
+    public Map<String, Object> champs() {
+        Map<String, Object> champs = new LinkedHashMap<>();
+        champs.put("numero", numero);
+        champs.put("serreId", serreId);
+        champs.put("description", description);
+        champs.put("etat", etat);
+        champs.put("equipe", equipe);
+        champs.put("creation", creation);
+        champs.put("dernierChangement", dernierChangement);
+        return champs;
     }
 
     @Override

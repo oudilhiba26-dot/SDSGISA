@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
@@ -22,6 +21,7 @@ public class Historique {
     private final JournalCsv alertes;
     private final JournalCsv interventions;
     private final JournalCsv utilisateurs;
+    private final List<JournalCsv> tous;
 
     public Historique(Path dossier) {
         this.dossier = dossier;
@@ -35,25 +35,18 @@ public class Historique {
         interventions = new JournalCsv(dossier.resolve("interventions.csv"),
                 "numero", "serreId", "description", "etat", "equipe", "creation", "dernierChangement");
         utilisateurs = new JournalCsv(dossier.resolve("utilisateurs.csv"), "nom", "role", "sel", "empreinte");
+        tous = Arrays.asList(serres, mesures, evenements, alertes, interventions, utilisateurs);
     }
 
     public void ouvrir() throws IOException {
         Files.createDirectories(dossier);
-        serres.ouvrir();
-        mesures.ouvrir();
-        evenements.ouvrir();
-        alertes.ouvrir();
-        interventions.ouvrir();
-        utilisateurs.ouvrir();
+        for (JournalCsv journal : tous) {
+            journal.ouvrir();
+        }
     }
 
     public void fermer() {
-        serres.fermer();
-        mesures.fermer();
-        evenements.fermer();
-        alertes.fermer();
-        interventions.fermer();
-        utilisateurs.fermer();
+        tous.forEach(JournalCsv::fermer);
     }
 
     // ---------- Écriture ----------
@@ -63,67 +56,47 @@ public class Historique {
     }
 
     public void enregistrerMesure(Mesure m) {
-        mesures.ecrire(champs(m));
+        mesures.ecrire(valeurs(m));
     }
 
     public void enregistrerEvenement(Evenement e) {
-        evenements.ecrire(texte(e.getReception()), texte(e.getDate()), e.getSerreId(), e.getType(),
-                e.getCapteur(), e.getValeur(), e.getMessage());
+        evenements.ecrire(valeurs(e));
     }
 
     /** Une alerte a une ligne à son ouverture, puis une deuxième, avec le même numéro, à sa fermeture. */
     public void enregistrerAlerte(Alerte a) {
-        alertes.ecrire(champs(a));
+        alertes.ecrire(valeurs(a));
     }
 
     /** Une ligne à chaque étape : le fichier garde tout le parcours de l'intervention. */
     public void enregistrerIntervention(Intervention i) {
-        interventions.ecrire(champs(i));
+        interventions.ecrire(valeurs(i));
     }
 
     public void enregistrerUtilisateur(Utilisateur u) {
         utilisateurs.ecrire(u.getNom(), u.getRole(), u.getSel(), u.getEmpreinte());
     }
 
-    // ---------- Export ----------
+    private static Object[] valeurs(Exportable objet) {
+        return objet.champs().values().toArray();
+    }
 
-    public String csvMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua) throws IOException {
-        StringBuilder csv = new StringBuilder(mesures.entete());
-        parcourirMesures(serreId, depuis, jusqua, m -> csv.append(JournalCsv.ligne(champs(m))));
+    /** Le contenu d'un fichier CSV à exporter, avec les mêmes colonnes que les fichiers de l'historique. */
+    public String exporter(TypeExport type, List<? extends Exportable> objets) {
+        StringBuilder csv = new StringBuilder(journal(type).entete());
+        objets.forEach(objet -> csv.append(JournalCsv.ligne(valeurs(objet))));
         return csv.toString();
     }
 
-    public String csvAlertes(List<Alerte> liste) {
-        StringBuilder csv = new StringBuilder(alertes.entete());
-        liste.forEach(a -> csv.append(JournalCsv.ligne(champs(a))));
-        return csv.toString();
-    }
-
-    public String csvInterventions(List<Intervention> liste) {
-        StringBuilder csv = new StringBuilder(interventions.entete());
-        liste.forEach(i -> csv.append(JournalCsv.ligne(champs(i))));
-        return csv.toString();
-    }
-
-    // ---------- Les colonnes de chaque fichier ----------
-
-    private static Object[] champs(Mesure m) {
-        List<Object> champs = new ArrayList<>(
-                Arrays.asList(texte(m.getReception()), texte(m.getDate()), m.getSerreId()));
-        for (String capteur : Seuils.CAPTEURS) {
-            champs.add(m.valeur(capteur));
+    private JournalCsv journal(TypeExport type) {
+        switch (type) {
+            case ALERTES:
+                return alertes;
+            case INTERVENTIONS:
+                return interventions;
+            default:
+                return mesures;
         }
-        return champs.toArray();
-    }
-
-    private static Object[] champs(Alerte a) {
-        return new Object[] {a.getNumero(), a.getSerreId(), a.getType(), a.getCapteur(), a.getMessage(),
-                texte(a.getDebut()), texte(a.getFin())};
-    }
-
-    private static Object[] champs(Intervention i) {
-        return new Object[] {i.getNumero(), i.getSerreId(), i.getDescription(), i.getEtat(), i.getEquipe(),
-                texte(i.getCreation()), texte(i.getDernierChangement())};
     }
 
     // ---------- Lecture ----------
@@ -196,10 +169,6 @@ public class Historique {
     /** Dans l'ordre : la dernière ligne d'un compte est la bonne. */
     public void relireUtilisateurs(Consumer<Utilisateur> action) throws IOException {
         utilisateurs.parcourir(c -> action.accept(new Utilisateur(c[0], Role.valueOf(c[1]), c[2], c[3])));
-    }
-
-    private static String texte(LocalDateTime date) {
-        return date == null ? null : Heure.ecrire(date);
     }
 
     private static Double nombre(String texte) {

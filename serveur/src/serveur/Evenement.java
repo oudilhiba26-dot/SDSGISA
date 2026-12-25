@@ -2,9 +2,11 @@ package serveur;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Un événement reçu par TCP. capteur et valeur peuvent être null. */
-public class Evenement implements Serializable {
+public class Evenement implements Exportable, Serializable {
     private static final long serialVersionUID = 1L;
 
     private final LocalDateTime reception;
@@ -58,5 +60,18 @@ public class Evenement implements Serializable {
 
     public String getMessage() {
         return message;
+    }
+
+    @Override
+    public Map<String, Object> champs() {
+        Map<String, Object> champs = new LinkedHashMap<>();
+        champs.put("reception", reception);
+        champs.put("date", date);
+        champs.put("serreId", serreId);
+        champs.put("type", type);
+        champs.put("capteur", capteur);
+        champs.put("valeur", valeur);
+        champs.put("message", message);
+        return champs;
     }
 }

@@ -8,18 +8,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
-import serveur.ConfigServeur;
 import serveur.EtatIntervention;
-import serveur.GestionnaireAlertes;
 import serveur.GestionnaireInterventions;
-import serveur.Historique;
-import serveur.Message;
-import serveur.RegistreSerres;
 
 /** Teste les étapes d'une intervention et l'affectation simultanée d'une même équipe. */
 public class TestInterventions {
@@ -167,21 +161,17 @@ public class TestInterventions {
     }
 
     private static void recommencer() throws IOException {
-        dossier = Files.createTempDirectory("test-interventions");
+        dossier = ServeurDeTest.nouveauDossier();
         demarrerServeur();
     }
 
     private static void demarrerServeur() throws IOException {
-        Historique historique = new Historique(dossier);
-        historique.ouvrir();
-        RegistreSerres registre = new RegistreSerres(new GestionnaireAlertes(
-                new ConfigServeur("config/serveur.properties").seuils(), historique), historique);
-        registre.traiterEvenement(new Message(identification("S1", "Serre A")));
         String[] equipes = new String[RESPONSABLES];
         for (int i = 0; i < RESPONSABLES; i++) {
             equipes[i] = "E" + i;
         }
-        interventions = new GestionnaireInterventions(Arrays.asList(equipes), registre, historique);
-        interventions.charger();
+        ServeurDeTest serveur = new ServeurDeTest(dossier, equipes);
+        serveur.evenement(identification("S1", "Serre A"));
+        interventions = serveur.interventions;
     }
 }

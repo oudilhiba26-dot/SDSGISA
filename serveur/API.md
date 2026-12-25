@@ -85,7 +85,8 @@ Les paramètres après `?` sont tous facultatifs. « Admin » : réservé au rô
 `GET /api/serres/SERRE_02/mesures`
 
 ```json
-[{"date": "2026-12-25T14:19:05", "temperature": 38.7, "humiditeAir": 35.0, "humiditeSol": 48.7}]
+[{"reception": "2026-12-25T14:19:05", "date": "2026-12-25T14:19:05", "serreId": "SERRE_02",
+  "temperature": 38.7, "humiditeAir": 35.0, "humiditeSol": 48.7}]
 ```
 
 `GET /api/serres/SERRE_02/statistiques`

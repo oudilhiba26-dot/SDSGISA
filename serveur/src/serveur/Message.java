@@ -6,17 +6,11 @@ import java.util.Map;
 
 /** Un message JSON reçu d'un agent ou de l'interface Web, avec des méthodes qui vérifient chaque champ. */
 public class Message {
-    private final String brut;
     private final Map<String, Object> champs;
 
     /** Lance IllegalArgumentException si le JSON est invalide. */
-    public Message(String brut) {
-        this.brut = brut;
-        this.champs = LecteurJson.lire(brut);
-    }
-
-    public String brut() {
-        return brut;
+    public Message(String json) {
+        this.champs = LecteurJson.lire(json);
     }
 
     public String serreId() {

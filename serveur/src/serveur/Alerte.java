@@ -2,12 +2,14 @@ package serveur;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Une alerte sur une serre. Elle est ouverte tant que fin vaut null.
  * L'objet ne change jamais : fermer une alerte crée une copie avec une date de fin.
  */
-public class Alerte implements Serializable {
+public class Alerte implements Exportable, Serializable {
     private static final long serialVersionUID = 1L;
 
     private final int numero;
@@ -68,6 +70,19 @@ public class Alerte implements Serializable {
 
     public boolean estOuverte() {
         return fin == null;
+    }
+
+    @Override
+    public Map<String, Object> champs() {
+        Map<String, Object> champs = new LinkedHashMap<>();
+        champs.put("numero", numero);
+        champs.put("serreId", serreId);
+        champs.put("type", type);
+        champs.put("capteur", capteur);
+        champs.put("message", message);
+        champs.put("debut", debut);
+        champs.put("fin", fin);
+        return champs;
     }
 
     @Override

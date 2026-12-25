@@ -1,14 +1,15 @@
 package serveur;
 
 import java.io.Serializable;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Les statistiques d'une serre sur une période. */
-public class Statistiques implements Serializable {
+public class Statistiques implements Exportable, Serializable {
     private static final long serialVersionUID = 1L;
 
     /** Le minimum, le maximum et la moyenne d'un capteur. */
-    public static class Capteur implements Serializable {
+    public static class Capteur implements Exportable, Serializable {
         private static final long serialVersionUID = 1L;
 
         private final double min;
@@ -31,6 +32,15 @@ public class Statistiques implements Serializable {
 
         public double getMoyenne() {
             return moyenne;
+        }
+
+        @Override
+        public Map<String, Object> champs() {
+            Map<String, Object> champs = new LinkedHashMap<>();
+            champs.put("min", min);
+            champs.put("max", max);
+            champs.put("moyenne", moyenne);
+            return champs;
         }
 
         @Override
@@ -73,5 +83,16 @@ public class Statistiques implements Serializable {
 
     public long getNombreInterventions() {
         return nombreInterventions;
+    }
+
+    @Override
+    public Map<String, Object> champs() {
+        Map<String, Object> champs = new LinkedHashMap<>();
+        champs.put("serreId", serreId);
+        champs.put("nombreMesures", nombreMesures);
+        champs.put("capteurs", capteurs);
+        champs.put("nombreAlertes", nombreAlertes);
+        champs.put("nombreInterventions", nombreInterventions);
+        return champs;
     }
 }

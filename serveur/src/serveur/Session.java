@@ -2,9 +2,11 @@ package serveur;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /** Une connexion réussie. Le jeton prouve l'identité de l'utilisateur à chaque demande suivante. */
-public class Session implements Serializable {
+public class Session implements Exportable, Serializable {
     private static final long serialVersionUID = 1L;
 
     private final String jeton;
@@ -33,5 +35,15 @@ public class Session implements Serializable {
 
     public LocalDateTime getExpiration() {
         return expiration;
+    }
+
+    @Override
+    public Map<String, Object> champs() {
+        Map<String, Object> champs = new LinkedHashMap<>();
+        champs.put("jeton", jeton);
+        champs.put("nom", nom);
+        champs.put("role", role);
+        champs.put("expiration", expiration);
+        return champs;
     }
 }

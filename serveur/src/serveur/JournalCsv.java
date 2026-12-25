@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -139,7 +140,8 @@ public class JournalCsv {
         if (valeur == null) {
             return "";
         }
-        String texte = valeur.toString().replace('\n', ' ').replace('\r', ' ');
+        String brut = valeur instanceof LocalDateTime ? Heure.ecrire((LocalDateTime) valeur) : valeur.toString();
+        String texte = brut.replace('\n', ' ').replace('\r', ' ');
         if (texte.indexOf(SEPARATEUR) < 0 && texte.indexOf('"') < 0) {
             return texte;
         }

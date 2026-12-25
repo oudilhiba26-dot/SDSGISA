@@ -2,11 +2,12 @@ package serveur;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** Une photo de l'état d'une serre à un instant donné, envoyée aux interfaces. */
-public class FicheSerre implements Serializable {
+public class FicheSerre implements Exportable, Serializable {
     private static final long serialVersionUID = 1L;
 
     private final String id;
@@ -61,6 +62,20 @@ public class FicheSerre implements Serializable {
 
     public LocalDateTime getDernierMessage() {
         return dernierMessage;
+    }
+
+    @Override
+    public Map<String, Object> champs() {
+        Map<String, Object> champs = new LinkedHashMap<>();
+        champs.put("id", id);
+        champs.put("nom", nom);
+        champs.put("site", site);
+        champs.put("surface", surface);
+        champs.put("statut", statut);
+        champs.put("valeurs", valeurs);
+        champs.put("capteursEnPanne", capteursEnPanne);
+        champs.put("dernierMessage", dernierMessage);
+        return champs;
     }
 
     @Override

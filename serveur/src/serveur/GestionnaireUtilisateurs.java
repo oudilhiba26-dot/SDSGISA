@@ -39,16 +39,8 @@ public class GestionnaireUtilisateurs {
                 if (morceaux.length < 3) {
                     throw new IllegalArgumentException("compte initial invalide, il faut nom:ROLE:motDePasse");
                 }
-                enregistrer(morceaux[0], morceaux[2], lireRole(morceaux[1]));
+                enregistrer(morceaux[0], morceaux[2], Choix.lire(morceaux[1], Role.class));
             }
-        }
-    }
-
-    public static Role lireRole(String nom) {
-        try {
-            return Role.valueOf(nom);
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("role inconnu : " + nom);
         }
     }
 

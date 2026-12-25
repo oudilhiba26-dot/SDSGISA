@@ -52,7 +52,7 @@ public class ApiRest {
     private final List<Route> routes = new ArrayList<>();
 
     /** origineAutorisee : l'adresse du site Web qui a le droit d'appeler l'API (CORS), ou *. */
-    public ApiRest(int port, int nombreThreads, String origineAutorisee, ServiceSerresImpl service)
+    public ApiRest(int port, int nombreThreads, String origineAutorisee, ServiceSerres service)
             throws IOException {
         this.origineAutorisee = origineAutorisee;
         this.serveur = HttpServer.create(new InetSocketAddress(port), 0);
@@ -62,7 +62,7 @@ public class ApiRest {
         definirRoutes(service);
     }
 
-    private void definirRoutes(ServiceSerresImpl service) {
+    private void definirRoutes(ServiceSerres service) {
         ajouter("POST", "/api/connexion", r -> {
             Message corps = r.corps();
             return service.connecter(corps.texte("nom"), corps.texte("motDePasse"));
@@ -99,14 +99,14 @@ public class ApiRest {
         ajouter("GET", "/api/equipes-libres", r -> service.listerEquipesLibres(r.jeton()));
 
         routes.add(new Route("GET", "/api/export/{}", 200, CSV, r ->
-                service.exporterCsv(r.jeton(), Requete.lireChoix(r.variable(), TypeExport.class),
+                service.exporterCsv(r.jeton(), Choix.lire(r.variable(), TypeExport.class),
                         r.parametre("serre"), r.date("depuis"), r.date("jusqua"))));
 
         ajouter("GET", "/api/utilisateurs", r -> service.listerUtilisateurs(r.jeton()));
         ajouter("PUT", "/api/utilisateurs/{}", r -> {
             Message corps = r.corps();
             service.enregistrerUtilisateur(r.jeton(), r.variable(), corps.texte("motDePasse"),
-                    Requete.lireChoix(corps.texte("role"), Role.class));
+                    Choix.lire(corps.texte("role"), Role.class));
             return null;
         });
     }

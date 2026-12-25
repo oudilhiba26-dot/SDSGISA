@@ -3,13 +3,14 @@ package serveur;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-/** Les commandes tapées dans la fenêtre du serveur, et l'affichage de leurs résultats. */
+/**
+ * Les commandes tapées dans la fenêtre du serveur. Elles affichent seulement : pour agir sur une
+ * intervention, il faut un compte, donc passer par l'API REST ou par RMI.
+ */
 public class Console {
-    private static final String AIDE = "Commandes : serres, alertes, historique SERRE_01, interventions, "
-            + "creer SERRE_01 description, affecter 1 EQUIPE_1, prendre 1, cloturer 1, quitter";
+    private static final String AIDE = "Commandes : serres, alertes, interventions, historique SERRE_01, quitter";
     private static final int MESURES_AFFICHEES = 10;
 
     private final RegistreSerres registre;
@@ -30,21 +31,16 @@ public class Console {
         System.out.println(AIDE);
         Scanner clavier = new Scanner(System.in);
         while (clavier.hasNextLine()) {
-            // Au plus 3 morceaux : la commande, son premier argument, puis tout le reste
-            String[] mots = clavier.nextLine().trim().split("\\s+", 3);
+            String[] mots = clavier.nextLine().trim().split("\\s+");
             if (mots[0].equalsIgnoreCase("quitter")) {
                 return true;
             }
-            try {
-                executer(mots[0].toLowerCase(), mots.length > 1 ? mots[1] : "", mots.length > 2 ? mots[2] : "");
-            } catch (IllegalArgumentException | IllegalStateException | NoSuchElementException e) {
-                System.out.println("Refuse : " + e.getMessage());
-            }
+            executer(mots[0].toLowerCase(), mots.length > 1 ? mots[1] : "");
         }
         return false;
     }
 
-    private void executer(String commande, String argument, String reste) {
+    private void executer(String commande, String argument) {
         switch (commande) {
             case "":
                 break;
@@ -60,28 +56,8 @@ public class Console {
             case "interventions":
                 afficherInterventions();
                 break;
-            case "creer":
-                interventions.creer(argument, reste);
-                break;
-            case "affecter":
-                interventions.affecter(numero(argument), reste);
-                break;
-            case "prendre":
-                interventions.prendreEnCharge(numero(argument));
-                break;
-            case "cloturer":
-                interventions.cloturer(numero(argument));
-                break;
             default:
                 System.out.println(AIDE);
-        }
-    }
-
-    private static int numero(String texte) {
-        try {
-            return Integer.parseInt(texte);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("numero d'intervention attendu : " + texte);
         }
     }
 

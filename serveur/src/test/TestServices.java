@@ -24,15 +24,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import serveur.AccesRefuseException;
 import serveur.ApiRest;
 import serveur.AuthentificationException;
-import serveur.ConfigServeur;
 import serveur.Evenement;
-import serveur.GestionnaireAlertes;
-import serveur.GestionnaireInterventions;
 import serveur.GestionnaireUtilisateurs;
 import serveur.Historique;
 import serveur.LecteurJson;
-import serveur.Message;
-import serveur.RegistreSerres;
 import serveur.Role;
 import serveur.ServeurRmi;
 import serveur.ServiceSerres;
@@ -56,19 +51,14 @@ public class TestServices {
     private static String technicien;
 
     public static void main(String[] args) throws Exception {
-        dossier = Files.createTempDirectory("test-services");
-        historique = new Historique(dossier);
-        historique.ouvrir();
-        GestionnaireAlertes alertes =
-                new GestionnaireAlertes(new ConfigServeur("config/serveur.properties").seuils(), historique);
-        RegistreSerres registre = new RegistreSerres(alertes, historique);
-        GestionnaireInterventions interventions =
-                new GestionnaireInterventions(Arrays.asList("E1", "E2"), registre, historique);
+        dossier = ServeurDeTest.nouveauDossier();
+        ServeurDeTest serveur = new ServeurDeTest(dossier, "E1", "E2");
+        historique = serveur.historique;
         GestionnaireUtilisateurs utilisateurs = new GestionnaireUtilisateurs(60, historique);
         utilisateurs.charger(COMPTES);
-        ServiceSerresImpl service =
-                new ServiceSerresImpl(registre, alertes, interventions, utilisateurs, historique);
-        preparerSerres(registre);
+        ServiceSerresImpl service = new ServiceSerresImpl(serveur.registre, serveur.alertes, serveur.interventions,
+                utilisateurs, historique);
+        preparerSerres(serveur);
 
         int portRmi = portLibre();
         ServeurRmi rmi = new ServeurRmi(portRmi, "localhost");
@@ -96,14 +86,14 @@ public class TestServices {
     }
 
     /** S1 est normale, S2 a une température trop élevée puis une panne. */
-    private static void preparerSerres(RegistreSerres registre) {
-        registre.traiterEvenement(new Message(identification("S1", "Serre \\\"A\\\" é")));
-        registre.traiterMesure(new Message(mesure("S1", "20.0", 0)));
-        registre.traiterMesure(new Message(mesure("S1", "25.0", 5)));
-        registre.traiterMesure(new Message(mesure("S1", "30.5", 10)));
-        registre.traiterMesure(new Message(mesure("S2", "36.0", 0)));
-        registre.traiterMesure(new Message(mesure("S2", "null", 5)));
-        registre.traiterEvenement(new Message(evenementConfigure("S2", "Porte ouverte", 20)));
+    private static void preparerSerres(ServeurDeTest serveur) {
+        serveur.evenement(identification("S1", "Serre \\\"A\\\" é"));
+        serveur.mesure("S1", "20.0", 0);
+        serveur.mesure("S1", "25.0", 5);
+        serveur.mesure("S1", "30.5", 10);
+        serveur.mesure("S2", "36.0", 0);
+        serveur.mesure("S2", "null", 5);
+        serveur.evenement(evenementConfigure("S2", "Porte ouverte", 20));
     }
 
     private static void connexionEtRoles() throws Exception {
@@ -216,8 +206,9 @@ public class TestServices {
         verifier("REST : detail d'une serre avec un capteur en panne", s2.contains("\"statut\":\"ALERTE\"")
                 && s2.contains("\"capteursEnPanne\":[\"temperature\"]") && s2.contains("\"nom\":null"));
         String mesures = appeler("GET", "/api/serres/S2/mesures?depuis=2026-12-25T10:30:05", admin, null).body();
-        verifier("REST : mesures d'une periode", mesures.equals(
-                "[{\"date\":\"2026-12-25T10:30:05\",\"temperature\":null,\"humiditeAir\":60.0,\"humiditeSol\":50.0}]"));
+        verifier("REST : mesures d'une periode", mesures.endsWith(
+                "\"date\":\"2026-12-25T10:30:05\",\"serreId\":\"S2\",\"temperature\":null,\"humiditeAir\":60.0,"
+                        + "\"humiditeSol\":50.0}]") && mesures.split("reception").length == 2);
         verifier("REST : alertes ouvertes d'une serre",
                 appeler("GET", "/api/alertes?serre=S2&ouvertes=true", admin, null).body().split("numero").length == 3);
         HttpResponse<String> csv = appeler("GET", "/api/export/mesures?serre=S1", admin, null);

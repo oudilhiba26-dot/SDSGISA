@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Les mesures d'une serre à un instant donné. Une valeur est null si le capteur était en panne. */
-public class Mesure implements Serializable {
+public class Mesure implements Exportable, Serializable {
     private static final long serialVersionUID = 1L;
     private static final double TEMPERATURE_MIN = -50;
     private static final double TEMPERATURE_MAX = 80;
@@ -58,6 +58,16 @@ public class Mesure implements Serializable {
     /** Valeur d'un capteur, ou null s'il était en panne. */
     public Double valeur(String capteur) {
         return valeurs.get(capteur);
+    }
+
+    @Override
+    public Map<String, Object> champs() {
+        Map<String, Object> champs = new LinkedHashMap<>();
+        champs.put("reception", reception);
+        champs.put("date", date);
+        champs.put("serreId", serreId);
+        champs.putAll(valeurs);
+        return champs;
     }
 
     @Override

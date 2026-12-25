@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Lit un objet JSON simple (sans objet ni tableau imbriqué), comme ceux des agents.
- * Les valeurs obtenues sont des String, des Double, des Boolean ou null.
+ * Les valeurs obtenues sont des String, des Double ou null : les messages du projet n'utilisent pas true et false.
  */
 public class LecteurJson {
     private final String texte;
@@ -54,19 +54,13 @@ public class LecteurJson {
             position++;
         }
         String mot = texte.substring(debut, position);
-        switch (mot) {
-            case "null":
-                return null;
-            case "true":
-                return Boolean.TRUE;
-            case "false":
-                return Boolean.FALSE;
-            default:
-                if (!mot.matches("-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?")) {
-                    throw erreur("valeur inattendue : " + mot);
-                }
-                return Double.valueOf(mot);
+        if (mot.equals("null")) {
+            return null;
         }
+        if (!mot.matches("-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?")) {
+            throw erreur("valeur inattendue : " + mot);
+        }
+        return Double.valueOf(mot);
     }
 
     private String lireTexte() {

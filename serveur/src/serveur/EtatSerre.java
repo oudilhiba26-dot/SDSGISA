@@ -113,10 +113,6 @@ public class EtatSerre {
         return id;
     }
 
-    public synchronized boolean estIdentifiee() {
-        return identifiee;
-    }
-
     public synchronized String getNom() {
         return nom;
     }

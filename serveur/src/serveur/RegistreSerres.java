@@ -58,7 +58,7 @@ public class RegistreSerres {
         LocalDateTime reception = LocalDateTime.now();
         LocalDateTime date = message.date("timestamp");
         String serreId = message.serreId();
-        TypeEvenement type = TypeEvenement.lire(message.texte("type"));
+        TypeEvenement type = Choix.lire(message.texte("type"), TypeEvenement.class);
 
         if (type == TypeEvenement.IDENTIFICATION) {
             String nom = message.texte("nom");
