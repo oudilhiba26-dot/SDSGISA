@@ -20,6 +20,7 @@ import serveur.GestionnaireAlertes;
 import serveur.Historique;
 import serveur.JournalCsv;
 import serveur.Message;
+import serveur.Mesure;
 import serveur.RegistreSerres;
 import serveur.StatutSerre;
 import serveur.SurveillantAgents;
@@ -99,8 +100,8 @@ public class TestHistorique {
         verifier("les alertes ouvertes sont fermees, la numerotation continue", apres.size() == 4
                 && !apres.get(1).estOuverte() && !apres.get(2).estOuverte() && apres.get(3).getNumero() == 4);
         verifier("recherche par serre et par periode",
-                historique.chercherMesures("S1", date(5), date(15)).size() == 3
-                        && historique.chercherMesures("S2", LocalDateTime.MIN, LocalDateTime.MAX).isEmpty());
+                nombreMesures("S1", date(5), date(15)) == 3
+                        && nombreMesures("S2", null, null) == 0);
     }
 
     private static void agentInactifApresRedemarrage() throws Exception {
@@ -128,7 +129,7 @@ public class TestHistorique {
         demarrerServeur();
         mesure("25.0", 5);
         verifier("ligne coupee ou abimee : ignoree, le reste est conserve",
-                historique.chercherMesures("S1", LocalDateTime.MIN, LocalDateTime.MAX).size() == 2);
+                nombreMesures("S1", null, null) == 2);
     }
 
     // ---------- Outils ----------
@@ -140,6 +141,12 @@ public class TestHistorique {
         historique.ouvrir();
         registre.charger();
         alertes.charger();
+    }
+
+    private static int nombreMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua) throws IOException {
+        List<Mesure> mesures = new ArrayList<>();
+        historique.parcourirMesures(serreId, depuis, jusqua, mesures::add);
+        return mesures.size();
     }
 
     private static JournalCsv nouveauJournal() throws IOException {

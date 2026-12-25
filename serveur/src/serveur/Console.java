@@ -1,8 +1,9 @@
 package serveur;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /** Les commandes tapées dans la fenêtre du serveur, et l'affichage de leurs résultats. */
@@ -36,7 +37,7 @@ public class Console {
             }
             try {
                 executer(mots[0].toLowerCase(), mots.length > 1 ? mots[1] : "", mots.length > 2 ? mots[2] : "");
-            } catch (IllegalArgumentException | IllegalStateException e) {
+            } catch (IllegalArgumentException | IllegalStateException | NoSuchElementException e) {
                 System.out.println("Refuse : " + e.getMessage());
             }
         }
@@ -112,7 +113,8 @@ public class Console {
     /** Affiche les dernières mesures d'une serre. */
     private void afficherHistorique(String serreId) {
         try {
-            List<Mesure> mesures = historique.chercherMesures(serreId, LocalDateTime.MIN, LocalDateTime.MAX);
+            List<Mesure> mesures = new ArrayList<>();
+            historique.parcourirMesures(serreId, null, null, mesures::add);
             int debut = Math.max(0, mesures.size() - MESURES_AFFICHEES);
             System.out.println("--- " + mesures.size() + " mesure(s) pour " + serreId
                     + ", les " + MESURES_AFFICHEES + " dernieres ---");

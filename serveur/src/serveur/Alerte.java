@@ -1,12 +1,15 @@
 package serveur;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
  * Une alerte sur une serre. Elle est ouverte tant que fin vaut null.
  * L'objet ne change jamais : fermer une alerte crée une copie avec une date de fin.
  */
-public class Alerte {
+public class Alerte implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private final int numero;
     private final String serreId;
     private final TypeAlerte type;

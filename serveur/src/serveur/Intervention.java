@@ -1,12 +1,15 @@
 package serveur;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
  * Une demande d'intervention sur une serre.
  * L'objet ne change jamais : passer à l'étape suivante crée une copie.
  */
-public class Intervention {
+public class Intervention implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private final int numero;
     private final String serreId;
     private final String description;

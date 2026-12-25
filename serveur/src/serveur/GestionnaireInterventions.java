@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.TreeMap;
 
 /**
@@ -15,8 +16,8 @@ import java.util.TreeMap;
  * synchronized pour que « vérifier que l'équipe est libre » et « l'affecter » forment
  * une seule opération : le deuxième responsable reçoit un refus.
  *
- * Une demande impossible lance IllegalArgumentException (serre, équipe ou numéro inconnu)
- * ou IllegalStateException (équipe occupée, étape déjà passée).
+ * Une demande impossible lance IllegalArgumentException (serre ou équipe inconnue),
+ * NoSuchElementException (intervention inconnue) ou IllegalStateException (équipe occupée, étape déjà passée).
  */
 public class GestionnaireInterventions {
     private final List<String> equipes;
@@ -79,7 +80,7 @@ public class GestionnaireInterventions {
     private Intervention trouver(int numero, EtatIntervention etatAttendu) {
         Intervention i = interventions.get(numero);
         if (i == null) {
-            throw new IllegalArgumentException("intervention inconnue : n" + numero);
+            throw new NoSuchElementException("intervention inconnue : n" + numero);
         }
         if (i.getEtat() != etatAttendu) {
             throw new IllegalStateException("l'intervention n" + numero + " est " + i.getEtat()
