@@ -14,13 +14,13 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import serveur.Alerte;
-import serveur.GestionnaireAlertes;
-import serveur.JournalCsv;
-import serveur.Mesure;
-import serveur.RegistreSerres;
-import serveur.StatutSerre;
-import serveur.SurveillantAgents;
+import serveur.commun.Alerte;
+import serveur.commun.Mesure;
+import serveur.commun.StatutSerre;
+import serveur.stockage.JournalCsv;
+import serveur.traitement.GestionnaireAlertes;
+import serveur.traitement.RegistreSerres;
+import serveur.traitement.SurveillantAgents;
 
 /** Teste l'enregistrement dans les fichiers et la relecture après un redémarrage du serveur. */
 public class TestHistorique {

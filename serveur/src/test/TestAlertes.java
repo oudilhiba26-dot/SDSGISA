@@ -7,11 +7,11 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
-import serveur.Alerte;
-import serveur.GestionnaireAlertes;
-import serveur.Seuils;
-import serveur.StatutSerre;
-import serveur.SurveillantAgents;
+import serveur.commun.Alerte;
+import serveur.commun.StatutSerre;
+import serveur.traitement.GestionnaireAlertes;
+import serveur.traitement.Seuils;
+import serveur.traitement.SurveillantAgents;
 
 /** Teste les seuils, les alertes et la détection des agents inactifs, sans réseau. */
 public class TestAlertes {

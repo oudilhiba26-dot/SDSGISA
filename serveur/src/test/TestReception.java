@@ -21,11 +21,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.BooleanSupplier;
-import serveur.EtatSerre;
-import serveur.Message;
-import serveur.RecepteurTCP;
-import serveur.RecepteurUDP;
-import serveur.RegistreSerres;
+import serveur.acces.RecepteurTCP;
+import serveur.acces.RecepteurUDP;
+import serveur.json.Message;
+import serveur.traitement.EtatSerre;
+import serveur.traitement.RegistreSerres;
 
 /** Teste la réception avec de vrais sockets, sur des ports libres choisis par le système (port 0). */
 public class TestReception {

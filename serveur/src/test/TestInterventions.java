@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
-import serveur.EtatIntervention;
-import serveur.GestionnaireInterventions;
+import serveur.commun.EtatIntervention;
+import serveur.traitement.GestionnaireInterventions;
 
 /** Teste les étapes d'une intervention et l'affectation simultanée d'une même équipe. */
 public class TestInterventions {

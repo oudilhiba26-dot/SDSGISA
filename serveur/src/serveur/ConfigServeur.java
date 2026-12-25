@@ -9,6 +9,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Properties;
+import serveur.traitement.Seuils;
 
 /** Lit le fichier de configuration du serveur. */
 public class ConfigServeur {

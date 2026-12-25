@@ -21,20 +21,20 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
-import serveur.AccesRefuseException;
-import serveur.ApiRest;
-import serveur.AuthentificationException;
-import serveur.Evenement;
-import serveur.GestionnaireUtilisateurs;
-import serveur.Historique;
-import serveur.LecteurJson;
-import serveur.Role;
-import serveur.ServeurRmi;
-import serveur.ServiceSerres;
-import serveur.ServiceSerresImpl;
-import serveur.Statistiques;
-import serveur.StatutSerre;
-import serveur.TypeExport;
+import serveur.acces.ApiRest;
+import serveur.acces.ServeurRmi;
+import serveur.commun.AccesRefuseException;
+import serveur.commun.AuthentificationException;
+import serveur.commun.Evenement;
+import serveur.commun.Role;
+import serveur.commun.ServiceSerres;
+import serveur.commun.Statistiques;
+import serveur.commun.StatutSerre;
+import serveur.commun.TypeExport;
+import serveur.json.LecteurJson;
+import serveur.services.ServiceSerresImpl;
+import serveur.stockage.Historique;
+import serveur.traitement.GestionnaireUtilisateurs;
 
 /** Teste les services par le réseau : un vrai client RMI et de vraies requêtes HTTP. */
 public class TestServices {

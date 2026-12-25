@@ -5,12 +5,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import serveur.ConfigServeur;
-import serveur.GestionnaireAlertes;
-import serveur.GestionnaireInterventions;
-import serveur.Historique;
-import serveur.Message;
-import serveur.RegistreSerres;
-import serveur.Seuils;
+import serveur.json.Message;
+import serveur.stockage.Historique;
+import serveur.traitement.GestionnaireAlertes;
+import serveur.traitement.GestionnaireInterventions;
+import serveur.traitement.RegistreSerres;
+import serveur.traitement.Seuils;
 
 /** Les objets d'un serveur complet, sans réseau, avec un historique déjà relu. */
 class ServeurDeTest {
