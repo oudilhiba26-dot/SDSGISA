@@ -44,6 +44,8 @@ public class ServeurCentral {
         Historique historique = new Historique(Paths.get(config.texte("historique.dossier")));
         GestionnaireAlertes alertes = new GestionnaireAlertes(config.seuils(), historique);
         RegistreSerres registre = new RegistreSerres(alertes, historique);
+        GestionnaireInterventions interventions =
+                new GestionnaireInterventions(config.liste("interventions.equipes"), registre, historique);
         RecepteurUDP udp;
         try {
             udp = new RecepteurUDP(portUdp, registre);
@@ -64,13 +66,15 @@ public class ServeurCentral {
             historique.ouvrir();
             registre.charger();
             alertes.charger();
+            interventions.charger();
         } catch (IOException e) {
             udp.arreter();
             tcp.arreter();
             throw new IOException("historique illisible : " + e, e);
         }
         System.out.println("Historique relu : " + registre.lister().size() + " serre(s), "
-                + alertes.lister().size() + " alerte(s)");
+                + alertes.lister().size() + " alerte(s), "
+                + interventions.lister().size() + " intervention(s)");
 
         Thread threadUdp = new Thread(udp, "reception-udp");
         Thread threadTcp = new Thread(tcp, "reception-tcp");
@@ -82,7 +86,7 @@ public class ServeurCentral {
                 verificationMs, verificationMs, TimeUnit.MILLISECONDS);
         System.out.println("Serveur central demarre : UDP " + portUdp + ", TCP " + portTcp);
 
-        if (new Console(registre, alertes, historique).ecouter()) {
+        if (new Console(registre, alertes, interventions, historique).ecouter()) {
             minuterie.shutdown();
             udp.arreter();
             tcp.arreter();

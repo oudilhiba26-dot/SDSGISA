@@ -5,6 +5,9 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Properties;
 
 /** Lit le fichier de configuration du serveur. */
@@ -39,6 +42,15 @@ public class ConfigServeur {
             throw new IllegalArgumentException(cle + " doit etre entre " + min + " et " + max);
         }
         return valeur;
+    }
+
+    /** Liste obligatoire de noms différents, séparés par des virgules. */
+    public List<String> liste(String cle) {
+        List<String> noms = Arrays.asList(texte(cle).split("\\s*,\\s*"));
+        if (noms.contains("") || new HashSet<>(noms).size() < noms.size()) {
+            throw new IllegalArgumentException(cle + " contient un nom vide ou en double");
+        }
+        return noms;
     }
 
     public Seuils seuils() {

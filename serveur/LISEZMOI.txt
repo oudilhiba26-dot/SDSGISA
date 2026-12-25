@@ -1,8 +1,8 @@
 SERVEUR CENTRAL (JDK 11 ou plus recent, aucune bibliotheque)
 
 Il recoit les mesures des agents par UDP et leurs evenements par TCP, garde l'etat
-de chaque serre, ouvre et ferme les alertes, repere les agents inactifs et conserve
-l'historique dans des fichiers CSV, relus au demarrage.
+de chaque serre, ouvre et ferme les alertes, repere les agents inactifs, gere les
+interventions des equipes et conserve l'historique dans des fichiers CSV, relus au demarrage.
 
 LANCEMENT
 Windows : double-clic sur compiler.bat, puis sur lancer.bat
@@ -18,17 +18,23 @@ COMMANDES dans la fenetre du serveur
   serres                affiche les serres connues et leurs dernieres mesures
   alertes               affiche les alertes ouvertes et fermees
   historique SERRE_01   affiche les 10 dernieres mesures de cette serre
+  interventions         affiche les interventions et les equipes libres
+  creer SERRE_01 Verifier le chauffage   cree une intervention
+  affecter 1 EQUIPE_1   affecte l'intervention 1 a une equipe libre
+  prendre 1             l'equipe commence l'intervention 1
+  cloturer 1            termine l'intervention 1 et libere l'equipe
   quitter               arrete le serveur
 
-CONFIGURATION : config/serveur.properties (ports, seuils, delai d'inactivite)
+CONFIGURATION : config/serveur.properties (ports, seuils, delai d'inactivite, equipes)
 Les seuils du serveur font foi. Si un agent a d'autres seuils, ses evenements sont
 gardes dans l'historique mais n'ouvrent pas d'alerte.
 Une mesure impossible est ignoree (humidite hors de 0 a 100 %, temperature hors de -50 a 80).
 
-HISTORIQUE : dossier donnees/ (mesures, evenements, alertes, serres)
+HISTORIQUE : dossier donnees/ (mesures, evenements, alertes, serres, interventions)
 Pour repartir de zero : arreter le serveur, puis supprimer ce dossier.
 
 TESTS AUTOMATIQUES
   java -cp out test.TestReception
   java -cp out test.TestAlertes
   java -cp out test.TestHistorique
+  java -cp out test.TestInterventions

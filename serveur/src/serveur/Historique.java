@@ -23,6 +23,7 @@ public class Historique {
     private final JournalCsv mesures;
     private final JournalCsv evenements;
     private final JournalCsv alertes;
+    private final JournalCsv interventions;
 
     public Historique(Path dossier) {
         this.dossier = dossier;
@@ -33,6 +34,8 @@ public class Historique {
                 "reception", "date", "serreId", "type", "capteur", "valeur", "message");
         alertes = new JournalCsv(dossier.resolve("alertes.csv"),
                 "numero", "serreId", "type", "capteur", "message", "debut", "fin");
+        interventions = new JournalCsv(dossier.resolve("interventions.csv"),
+                "numero", "serreId", "description", "etat", "equipe", "creation", "dernierChangement");
     }
 
     public void ouvrir() throws IOException {
@@ -41,6 +44,7 @@ public class Historique {
         mesures.ouvrir();
         evenements.ouvrir();
         alertes.ouvrir();
+        interventions.ouvrir();
     }
 
     public void fermer() {
@@ -48,6 +52,7 @@ public class Historique {
         mesures.fermer();
         evenements.fermer();
         alertes.fermer();
+        interventions.fermer();
     }
 
     // ---------- Écriture ----------
@@ -74,6 +79,12 @@ public class Historique {
     public void enregistrerAlerte(Alerte a) {
         alertes.ecrire(a.getNumero(), a.getSerreId(), a.getType(), a.getCapteur(), a.getMessage(),
                 texte(a.getDebut()), texte(a.getFin()));
+    }
+
+    /** Une ligne à chaque étape : le fichier garde tout le parcours de l'intervention. */
+    public void enregistrerIntervention(Intervention i) {
+        interventions.ecrire(i.getNumero(), i.getSerreId(), i.getDescription(), i.getEtat(), i.getEquipe(),
+                texte(i.getCreation()), texte(i.getDernierChangement()));
     }
 
     // ---------- Lecture ----------
@@ -105,6 +116,17 @@ public class Historique {
             Alerte a = new Alerte(Integer.parseInt(c[0]), c[1], TypeAlerte.valueOf(c[2]), vide(c[3]), c[4],
                     LocalDateTime.parse(c[5]));
             parNumero.put(a.getNumero(), c[6].isEmpty() ? a : a.fermer(LocalDateTime.parse(c[6])));
+        });
+        return parNumero.values();
+    }
+
+    /** Renvoie chaque intervention une seule fois, dans son dernier état. */
+    public Collection<Intervention> relireInterventions() throws IOException {
+        Map<Integer, Intervention> parNumero = new TreeMap<>();
+        interventions.parcourir(c -> {
+            int numero = Integer.parseInt(c[0]);
+            parNumero.put(numero, new Intervention(numero, c[1], c[2], EtatIntervention.valueOf(c[3]), vide(c[4]),
+                    LocalDateTime.parse(c[5]), LocalDateTime.parse(c[6])));
         });
         return parNumero.values();
     }
