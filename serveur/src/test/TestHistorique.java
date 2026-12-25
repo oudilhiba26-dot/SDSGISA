@@ -14,21 +14,18 @@ import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import serveur.Alerte;
-import serveur.ConfigServeur;
-import serveur.GestionnaireAlertes;
-import serveur.Historique;
-import serveur.JournalCsv;
-import serveur.Message;
-import serveur.Mesure;
-import serveur.RegistreSerres;
-import serveur.StatutSerre;
-import serveur.SurveillantAgents;
+import serveur.commun.Alerte;
+import serveur.commun.Mesure;
+import serveur.commun.StatutSerre;
+import serveur.stockage.JournalCsv;
+import serveur.traitement.GestionnaireAlertes;
+import serveur.traitement.RegistreSerres;
+import serveur.traitement.SurveillantAgents;
 
 /** Teste l'enregistrement dans les fichiers et la relecture après un redémarrage du serveur. */
 public class TestHistorique {
     private static Path dossier;
-    private static Historique historique;
+    private static ServeurDeTest serveur;
     private static GestionnaireAlertes alertes;
     private static RegistreSerres registre;
 
@@ -75,16 +72,16 @@ public class TestHistorique {
     }
 
     private static void redemarrage() throws IOException {
-        dossier = Files.createTempDirectory("test-historique");
+        dossier = ServeurDeTest.nouveauDossier();
         demarrerServeur();
-        registre.traiterEvenement(new Message(identification("S1", "Serre; A")));
+        serveur.evenement(identification("S1", "Serre; A"));
         mesure("24.0", 0);
         mesure("36.0", 5);
         mesure("30.0", 10);
         mesure("37.0", 15);
         mesure("null", 20);
         String depassement = evenement("S1", "DEPASSEMENT_SEUIL", "36.0", 5);
-        registre.traiterEvenement(new Message(depassement));
+        serveur.evenement(depassement);
         List<Alerte> avant = alertes.lister();
 
         demarrerServeur(); // sans fermer proprement : comme un arrêt brutal
@@ -93,7 +90,7 @@ public class TestHistorique {
                 && registre.trouver("S1").toString().contains("(panne)"));
         verifier("alertes retrouvees a l'identique", avant.size() == 3 && avant.toString().equals(alertes.lister().toString()));
         verifier("evenement renvoye apres le redemarrage : doublon reconnu",
-                !registre.traiterEvenement(new Message(depassement)));
+                !serveur.evenement(depassement));
         mesure("24.0", 25);
         mesure("36.0", 30);
         List<Alerte> apres = alertes.lister();
@@ -105,7 +102,7 @@ public class TestHistorique {
     }
 
     private static void agentInactifApresRedemarrage() throws Exception {
-        dossier = Files.createTempDirectory("test-historique");
+        dossier = ServeurDeTest.nouveauDossier();
         demarrerServeur();
         mesure("24.0", 0);
         Thread.sleep(150);
@@ -121,7 +118,7 @@ public class TestHistorique {
     }
 
     private static void ligneIncomplete() throws IOException {
-        dossier = Files.createTempDirectory("test-historique");
+        dossier = ServeurDeTest.nouveauDossier();
         demarrerServeur();
         mesure("24.0", 0);
         Path fichier = dossier.resolve("mesures.csv");
@@ -135,17 +132,14 @@ public class TestHistorique {
     // ---------- Outils ----------
 
     private static void demarrerServeur() throws IOException {
-        historique = new Historique(dossier);
-        alertes = new GestionnaireAlertes(new ConfigServeur("config/serveur.properties").seuils(), historique);
-        registre = new RegistreSerres(alertes, historique);
-        historique.ouvrir();
-        registre.charger();
-        alertes.charger();
+        serveur = new ServeurDeTest(dossier);
+        alertes = serveur.alertes;
+        registre = serveur.registre;
     }
 
     private static int nombreMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua) throws IOException {
         List<Mesure> mesures = new ArrayList<>();
-        historique.parcourirMesures(serreId, depuis, jusqua, mesures::add);
+        serveur.historique.parcourirMesures(serreId, depuis, jusqua, mesures::add);
         return mesures.size();
     }
 
@@ -162,6 +156,6 @@ public class TestHistorique {
     }
 
     private static void mesure(String temperature, int seconde) {
-        registre.traiterMesure(new Message(OutilsTest.mesure("S1", temperature, seconde)));
+        serveur.mesure("S1", temperature, seconde);
     }
 }

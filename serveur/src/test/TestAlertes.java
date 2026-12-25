@@ -4,23 +4,19 @@ import static test.OutilsTest.terminer;
 import static test.OutilsTest.verifier;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
-import serveur.Alerte;
-import serveur.GestionnaireAlertes;
-import serveur.Historique;
-import serveur.Message;
-import serveur.RegistreSerres;
-import serveur.Seuils;
-import serveur.StatutSerre;
-import serveur.SurveillantAgents;
+import serveur.commun.Alerte;
+import serveur.commun.StatutSerre;
+import serveur.traitement.GestionnaireAlertes;
+import serveur.traitement.Seuils;
+import serveur.traitement.SurveillantAgents;
 
 /** Teste les seuils, les alertes et la détection des agents inactifs, sans réseau. */
 public class TestAlertes {
     private static GestionnaireAlertes alertes;
-    private static RegistreSerres registre;
+    private static ServeurDeTest serveur;
 
     public static void main(String[] args) throws Exception {
         seuilsConfigurables();
@@ -95,7 +91,7 @@ public class TestAlertes {
 
     private static void agentInactif() throws Exception {
         recommencer();
-        SurveillantAgents surveillant = new SurveillantAgents(registre, alertes, 200);
+        SurveillantAgents surveillant = new SurveillantAgents(serveur.registre, alertes, 200);
         mesure("S1", "24.0", 0);
         surveillant.run();
         verifier("agent actif : pas d'alerte", alertes.statut("S1") == StatutSerre.NORMAL);
@@ -136,10 +132,8 @@ public class TestAlertes {
 
     /** Nouveau serveur vide. exception : une clé et une valeur à ajouter à la configuration. */
     private static void recommencer(String... exception) throws IOException {
-        Historique historique = new Historique(Files.createTempDirectory("test-alertes"));
-        historique.ouvrir();
-        alertes = new GestionnaireAlertes(new Seuils(config(exception)), historique);
-        registre = new RegistreSerres(alertes, historique);
+        serveur = new ServeurDeTest(ServeurDeTest.nouveauDossier(), new Seuils(config(exception)));
+        alertes = serveur.alertes;
     }
 
     private static Properties config(String... exception) {
@@ -167,11 +161,11 @@ public class TestAlertes {
     }
 
     private static void mesure(String id, String temperature, int seconde) {
-        registre.traiterMesure(new Message(OutilsTest.mesure(id, temperature, seconde)));
+        serveur.mesure(id, temperature, seconde);
     }
 
     private static void evenement(String id, String type, String valeur, int seconde) {
-        registre.traiterEvenement(new Message(OutilsTest.evenement(id, type, valeur, seconde)));
+        serveur.evenement(OutilsTest.evenement(id, type, valeur, seconde));
     }
 
     private static long ouvertes(String serreId) {

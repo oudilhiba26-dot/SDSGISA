@@ -49,6 +49,12 @@ class OutilsTest {
                 + valeur + ",\"message\":\"test\"," + fin(seconde);
     }
 
+    /** Un événement qui concerne la serre entière. */
+    static String evenementConfigure(String id, String message, int seconde) {
+        return "{\"type\":\"EVENEMENT_CONFIGURE\",\"serreId\":\"" + id + "\",\"capteur\":null,\"valeur\":null,"
+                + "\"message\":\"" + message + "\"," + fin(seconde);
+    }
+
     private static String fin(int seconde) {
         return String.format(Locale.US, "\"timestamp\":\"2026-12-25T10:30:%02d\"}", seconde);
     }

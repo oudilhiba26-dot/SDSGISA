@@ -4,13 +4,13 @@ import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
 import java.rmi.registry.LocateRegistry;
 import java.util.List;
-import serveur.Alerte;
-import serveur.FicheSerre;
-import serveur.Intervention;
-import serveur.Role;
-import serveur.ServiceSerres;
-import serveur.Session;
-import serveur.Statistiques;
+import serveur.commun.Alerte;
+import serveur.commun.FicheSerre;
+import serveur.commun.Intervention;
+import serveur.commun.Role;
+import serveur.commun.ServiceSerres;
+import serveur.commun.Session;
+import serveur.commun.Statistiques;
 
 /**
  * Démonstration des services RMI : consulter les serres, puis (avec un compte administrateur)

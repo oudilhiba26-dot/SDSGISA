@@ -14,7 +14,6 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -22,14 +21,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.BooleanSupplier;
-import serveur.ConfigServeur;
-import serveur.EtatSerre;
-import serveur.GestionnaireAlertes;
-import serveur.Historique;
-import serveur.Message;
-import serveur.RecepteurTCP;
-import serveur.RecepteurUDP;
-import serveur.RegistreSerres;
+import serveur.acces.RecepteurTCP;
+import serveur.acces.RecepteurUDP;
+import serveur.json.Message;
+import serveur.traitement.EtatSerre;
+import serveur.traitement.RegistreSerres;
 
 /** Teste la réception avec de vrais sockets, sur des ports libres choisis par le système (port 0). */
 public class TestReception {
@@ -38,10 +34,7 @@ public class TestReception {
     private static RecepteurTCP tcp;
 
     public static void main(String[] args) throws Exception {
-        Historique historique = new Historique(Files.createTempDirectory("test-reception"));
-        historique.ouvrir();
-        registre = new RegistreSerres(new GestionnaireAlertes(
-                new ConfigServeur("config/serveur.properties").seuils(), historique), historique);
+        registre = new ServeurDeTest(ServeurDeTest.nouveauDossier()).registre;
         udp = new RecepteurUDP(0, registre);
         tcp = new RecepteurTCP(0, 10, 1000, registre);
         new Thread(udp).start();
@@ -64,7 +57,7 @@ public class TestReception {
         envoyerUdp(mesure("S1", "31.5", "42.0", "28.0", 0));
         verifier("mesure UDP recue, fiche provisoire creee",
                 attendre(() -> registre.trouver("S1") != null && valeur("S1", "temperature") != null)
-                        && valeur("S1", "temperature") == 31.5 && !registre.trouver("S1").estIdentifiee());
+                        && valeur("S1", "temperature") == 31.5 && registre.trouver("S1").getNom() == null);
         verifier("identification confirmee par OK", "OK".equals(envoyerTcp(identification("S1", "Serre \\\"A\\\""))));
         EtatSerre serre = registre.trouver("S1");
         verifier("identification enregistree sans perdre la mesure",

@@ -1,0 +1,18 @@
+skinparam backgroundColor white
+skinparam defaultFontName DejaVu Sans
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam ArrowColor #33475B
+skinparam classBackgroundColor #F3F8F3
+skinparam classBorderColor #3B7A57
+skinparam componentBackgroundColor #F3F8F3
+skinparam componentBorderColor #3B7A57
+skinparam participantBackgroundColor #F3F8F3
+skinparam participantBorderColor #3B7A57
+skinparam usecaseBackgroundColor #F3F8F3
+skinparam usecaseBorderColor #3B7A57
+skinparam noteBackgroundColor #FFF8E1
+skinparam noteBorderColor #C9A227
+skinparam classAttributeIconSize 0
+hide empty members

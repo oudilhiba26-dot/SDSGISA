@@ -1,6 +1,7 @@
 package test;
 
 import static test.OutilsTest.date;
+import static test.OutilsTest.evenementConfigure;
 import static test.OutilsTest.identification;
 import static test.OutilsTest.mesure;
 import static test.OutilsTest.terminer;
@@ -15,27 +16,25 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.rmi.registry.LocateRegistry;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
-import serveur.AccesRefuseException;
-import serveur.ApiRest;
-import serveur.AuthentificationException;
-import serveur.ConfigServeur;
-import serveur.GestionnaireAlertes;
-import serveur.GestionnaireInterventions;
-import serveur.GestionnaireUtilisateurs;
-import serveur.Historique;
-import serveur.LecteurJson;
-import serveur.Message;
-import serveur.RegistreSerres;
-import serveur.Role;
-import serveur.ServeurRmi;
-import serveur.ServiceSerres;
-import serveur.ServiceSerresImpl;
-import serveur.Statistiques;
-import serveur.StatutSerre;
-import serveur.TypeExport;
+import serveur.acces.ApiRest;
+import serveur.acces.ServeurRmi;
+import serveur.commun.AccesRefuseException;
+import serveur.commun.AuthentificationException;
+import serveur.commun.Evenement;
+import serveur.commun.Role;
+import serveur.commun.ServiceSerres;
+import serveur.commun.Statistiques;
+import serveur.commun.StatutSerre;
+import serveur.commun.TypeExport;
+import serveur.json.LecteurJson;
+import serveur.services.ServiceSerresImpl;
+import serveur.stockage.Historique;
+import serveur.traitement.GestionnaireUtilisateurs;
 
 /** Teste les services par le réseau : un vrai client RMI et de vraies requêtes HTTP. */
 public class TestServices {
@@ -52,19 +51,14 @@ public class TestServices {
     private static String technicien;
 
     public static void main(String[] args) throws Exception {
-        dossier = Files.createTempDirectory("test-services");
-        historique = new Historique(dossier);
-        historique.ouvrir();
-        GestionnaireAlertes alertes =
-                new GestionnaireAlertes(new ConfigServeur("config/serveur.properties").seuils(), historique);
-        RegistreSerres registre = new RegistreSerres(alertes, historique);
-        GestionnaireInterventions interventions =
-                new GestionnaireInterventions(Arrays.asList("E1", "E2"), registre, historique);
+        dossier = ServeurDeTest.nouveauDossier();
+        ServeurDeTest serveur = new ServeurDeTest(dossier, "E1", "E2");
+        historique = serveur.historique;
         GestionnaireUtilisateurs utilisateurs = new GestionnaireUtilisateurs(60, historique);
         utilisateurs.charger(COMPTES);
-        ServiceSerresImpl service =
-                new ServiceSerresImpl(registre, alertes, interventions, utilisateurs, historique);
-        preparerSerres(registre);
+        ServiceSerresImpl service = new ServiceSerresImpl(serveur.registre, serveur.alertes, serveur.interventions,
+                utilisateurs, historique);
+        preparerSerres(serveur);
 
         int portRmi = portLibre();
         ServeurRmi rmi = new ServeurRmi(portRmi, "localhost");
@@ -76,6 +70,8 @@ public class TestServices {
             connexionEtRoles();
             rechercheRmi();
             statistiquesEtExport();
+            evenements();
+            demandesIncorrectesRmi();
             memeEquipeParRmi();
             connexionRest();
             lectureRest();
@@ -90,13 +86,14 @@ public class TestServices {
     }
 
     /** S1 est normale, S2 a une température trop élevée puis une panne. */
-    private static void preparerSerres(RegistreSerres registre) {
-        registre.traiterEvenement(new Message(identification("S1", "Serre \\\"A\\\" é")));
-        registre.traiterMesure(new Message(mesure("S1", "20.0", 0)));
-        registre.traiterMesure(new Message(mesure("S1", "25.0", 5)));
-        registre.traiterMesure(new Message(mesure("S1", "30.5", 10)));
-        registre.traiterMesure(new Message(mesure("S2", "36.0", 0)));
-        registre.traiterMesure(new Message(mesure("S2", "null", 5)));
+    private static void preparerSerres(ServeurDeTest serveur) {
+        serveur.evenement(identification("S1", "Serre \\\"A\\\" é"));
+        serveur.mesure("S1", "20.0", 0);
+        serveur.mesure("S1", "25.0", 5);
+        serveur.mesure("S1", "30.5", 10);
+        serveur.mesure("S2", "36.0", 0);
+        serveur.mesure("S2", "null", 5);
+        serveur.evenement(evenementConfigure("S2", "Porte ouverte", 20));
     }
 
     private static void connexionEtRoles() throws Exception {
@@ -138,6 +135,31 @@ public class TestServices {
                         && distant.exporterCsv(admin, TypeExport.MESURES, "S1", date(5), null).split("\n").length == 3
                         && distant.exporterCsv(admin, TypeExport.ALERTES, "S2", null, null).split("\n").length == 3
                         && distant.exporterCsv(admin, TypeExport.INTERVENTIONS, null, null, null).contains("CLOTUREE"));
+    }
+
+    private static void evenements() throws Exception {
+        List<Evenement> tous = distant.listerEvenements(technicien, null, null, null);
+        verifier("RMI : evenements des agents, avec leur date et leur date de reception", tous.size() == 2
+                && tous.get(1).getMessage().equals("Porte ouverte") && tous.get(1).getDate().equals(date(20))
+                && distant.listerEvenements(admin, "S2", null, null).size() == 1
+                && distant.listerEvenements(admin, null, LocalDateTime.now().plusMinutes(1), null).isEmpty());
+        verifier("REST : evenements recents d'une serre", appeler("GET", "/api/evenements?serre=S2", technicien, null).body()
+                .endsWith(",\"date\":\"2026-12-25T10:30:20\",\"serreId\":\"S2\",\"type\":\"EVENEMENT_CONFIGURE\","
+                        + "\"capteur\":null,\"valeur\":null,\"message\":\"Porte ouverte\"}]"));
+        verifier("REST : 401 sans connexion", statut("GET", "/api/evenements", null) == 401);
+    }
+
+    private static void demandesIncorrectesRmi() throws Exception {
+        verifier("RMI : intervention sans serre ou sans description refusee avec une explication",
+                lance(IllegalArgumentException.class, () -> distant.creerIntervention(admin, null, "x"))
+                        && lance(IllegalArgumentException.class, () -> distant.creerIntervention(admin, "S1", null)));
+        verifier("RMI : serre inconnue, la meme erreur pour tous les services",
+                lance(NoSuchElementException.class, () -> distant.creerIntervention(admin, "XX", "x"))
+                        && lance(NoSuchElementException.class, () -> distant.listerAlertes(admin, "XX", false))
+                        && lance(NoSuchElementException.class, () -> distant.listerInterventions(admin, "XX", null))
+                        && lance(NoSuchElementException.class, () -> distant.listerEvenements(admin, "XX", null, null))
+                        && lance(NoSuchElementException.class,
+                                () -> distant.exporterCsv(admin, TypeExport.MESURES, "XX", null, null)));
     }
 
     private static void memeEquipeParRmi() throws Exception {
@@ -184,8 +206,9 @@ public class TestServices {
         verifier("REST : detail d'une serre avec un capteur en panne", s2.contains("\"statut\":\"ALERTE\"")
                 && s2.contains("\"capteursEnPanne\":[\"temperature\"]") && s2.contains("\"nom\":null"));
         String mesures = appeler("GET", "/api/serres/S2/mesures?depuis=2026-12-25T10:30:05", admin, null).body();
-        verifier("REST : mesures d'une periode", mesures.equals(
-                "[{\"date\":\"2026-12-25T10:30:05\",\"temperature\":null,\"humiditeAir\":60.0,\"humiditeSol\":50.0}]"));
+        verifier("REST : mesures d'une periode", mesures.endsWith(
+                "\"date\":\"2026-12-25T10:30:05\",\"serreId\":\"S2\",\"temperature\":null,\"humiditeAir\":60.0,"
+                        + "\"humiditeSol\":50.0}]") && mesures.split("reception").length == 2);
         verifier("REST : alertes ouvertes d'une serre",
                 appeler("GET", "/api/alertes?serre=S2&ouvertes=true", admin, null).body().split("numero").length == 3);
         HttpResponse<String> csv = appeler("GET", "/api/export/mesures?serre=S1", admin, null);
@@ -211,7 +234,10 @@ public class TestServices {
     private static void erreursRest() throws Exception {
         verifier("REST : 404 adresse, serre et intervention inconnues", statut("GET", "/api/rien", admin) == 404
                 && statut("GET", "/api/serres/INCONNUE", admin) == 404
-                && statut("POST", "/api/interventions/999/cloture", admin) == 404);
+                && statut("POST", "/api/interventions/999/cloture", admin) == 404
+                && statut("GET", "/api/alertes?serre=INCONNUE", admin) == 404
+                && appeler("POST", "/api/interventions", admin,
+                        "{\"serreId\":\"INCONNUE\",\"description\":\"x\"}").statusCode() == 404);
         verifier("REST : 400 demande incorrecte, 405 mauvaise methode",
                 appeler("POST", "/api/interventions", admin, "{oups").statusCode() == 400
                         && statut("GET", "/api/serres/S1/mesures?depuis=hier", admin) == 400

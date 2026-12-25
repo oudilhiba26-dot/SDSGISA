@@ -1,0 +1,23 @@
+@startuml
+!include style.iuml
+hide footbox
+participant "Agent\n:SimulateurCapteurs" as s
+participant "Agent\n:EmetteurTCP" as a
+participant ":RecepteurTCP" as t
+participant ":RegistreSerres" as r
+participant ":GestionnaireAlertes" as g
+s ->> a : dépôt dans fileEvenements
+loop jusqu'à recevoir OK
+  a -> t : connexion TCP
+  a -> t : une ligne JSON
+  t -> r : traiterEvenement(message)
+  alt événement nouveau
+    r -> g : traiterEvenement(evenement)
+    r --> t : true
+  else déjà reçu (doublon)
+    r --> t : false
+  end
+  t --> a : OK
+  note right of a : Sans OK après 3 s, l'agent attend\n3 s puis renvoie le même message
+end
+@enduml
