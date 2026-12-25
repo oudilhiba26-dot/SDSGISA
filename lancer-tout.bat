@@ -1,5 +1,5 @@
 @echo off
-rem Compile le projet, puis lance le serveur central et les 3 agents, chacun dans sa fenetre
+rem Compile le projet, puis lance le serveur central, les 3 agents et l'interface Web, chacun dans sa fenetre
 cd /d "%~dp0"
 
 if not exist serveur\out mkdir serveur\out
@@ -12,6 +12,15 @@ if errorlevel 1 goto erreur
 start "SERVEUR CENTRAL" /d serveur cmd /k java -cp out serveur.ServeurCentral config/serveur.properties
 timeout /t 3 >nul
 for %%i in (1 2 3) do start "AGENT %%i" /d agents cmd /k java -cp out agent.AgentSerre config/serre%%i.properties
+
+where npm >nul 2>nul
+if errorlevel 1 goto sansnode
+start "INTERFACE WEB" /d interface-web cmd /k "npm install && npm run dev -- --open"
+exit /b
+
+:sansnode
+echo Interface Web non lancee : installer Node.js 22.12 ou plus recent (https://nodejs.org)
+pause
 exit /b
 
 :erreur

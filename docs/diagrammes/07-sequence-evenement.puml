@@ -7,7 +7,7 @@ participant ":RecepteurTCP" as t
 participant ":RegistreSerres" as r
 participant ":GestionnaireAlertes" as g
 s ->> a : dépôt dans fileEvenements
-loop jusqu'à recevoir OK
+loop jusqu'à recevoir une réponse
   a -> t : connexion TCP
   a -> t : une ligne JSON
   t -> r : traiterEvenement(message)
@@ -17,7 +17,7 @@ loop jusqu'à recevoir OK
   else déjà reçu (doublon)
     r --> t : false
   end
-  t --> a : OK
-  note right of a : Sans OK après 3 s, l'agent attend\n3 s puis renvoie le même message
+  t --> a : OK, ou ERREUR si le message est incorrect
+  note right of a : Sans réponse après 3 s, l'agent attend 3 s\npuis renvoie le même message.\nAprès ERREUR, il abandonne ce message.
 end
 @enduml

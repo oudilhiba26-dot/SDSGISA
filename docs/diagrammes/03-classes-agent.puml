@@ -6,7 +6,7 @@ class AgentSerre {
 class ConfigAgent {
   - props : Properties
   + texte(cle) : String
-  + entier(cle) : int
+  + entier(cle, min, max) : int
   + decimal(cle) : double
 }
 class Serre {
