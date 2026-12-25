@@ -7,14 +7,13 @@ import java.util.Random;
  * Plusieurs threads utilisent le même capteur : les méthodes sont donc synchronized.
  */
 public class Capteur {
-    /** Marge pour éviter une rafale d'alertes quand la valeur oscille autour du seuil. */
-    private static final double MARGE_RETOUR = 1.0;
-
     private final String nom;
     private final double cibleNormale;
     private final double variation;
     private final double seuilMin;
     private final double seuilMax;
+    /** Marge pour éviter une rafale d'alertes quand la valeur oscille autour du seuil. */
+    private final double margeRetour;
     private final Random hasard = new Random();
 
     private double valeur;
@@ -22,12 +21,14 @@ public class Capteur {
     private boolean enPanne = false;
     private boolean enAlerte = false;
 
-    public Capteur(String nom, double cibleNormale, double variation, double seuilMin, double seuilMax) {
+    public Capteur(String nom, double cibleNormale, double variation, double seuilMin, double seuilMax,
+                   double margeRetour) {
         this.nom = nom;
         this.cibleNormale = cibleNormale;
         this.variation = variation;
         this.seuilMin = seuilMin;
         this.seuilMax = seuilMax;
+        this.margeRetour = margeRetour;
         this.valeur = cibleNormale;
         this.cible = cibleNormale;
     }
@@ -52,8 +53,9 @@ public class Capteur {
         if (enPanne) {
             return null;
         }
-        boolean horsSeuils = valeur < seuilMin || valeur > seuilMax;
-        boolean bienRevenu = valeur >= seuilMin + MARGE_RETOUR && valeur <= seuilMax - MARGE_RETOUR;
+        double mesure = lire(); // la valeur arrondie : la même que celle reçue par le serveur
+        boolean horsSeuils = mesure < seuilMin || mesure > seuilMax;
+        boolean bienRevenu = mesure >= seuilMin + margeRetour && mesure <= seuilMax - margeRetour;
 
         if (!enAlerte && horsSeuils) {
             enAlerte = true;

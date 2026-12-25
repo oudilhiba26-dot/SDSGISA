@@ -36,14 +36,21 @@ public class Serre {
         temperature = creerCapteur(config, "temperature");
         humiditeAir = creerCapteur(config, "humiditeAir");
         humiditeSol = creerCapteur(config, "humiditeSol");
+        config.verifierScenarios();
     }
 
     private static Capteur creerCapteur(ConfigAgent config, String nom) {
+        double seuilMin = config.decimal(nom + ".seuilMin");
+        double seuilMax = config.decimal(nom + ".seuilMax");
+        if (seuilMin >= seuilMax) {
+            throw new IllegalArgumentException(nom + ".seuilMin doit etre plus petit que " + nom + ".seuilMax");
+        }
         return new Capteur(nom,
                 config.decimal(nom + ".normale"),
                 config.decimal(nom + ".variation"),
-                config.decimal(nom + ".seuilMin"),
-                config.decimal(nom + ".seuilMax"));
+                seuilMin,
+                seuilMax,
+                config.decimal("alerte.margeRetour"));
     }
 
     public List<Capteur> capteurs() {

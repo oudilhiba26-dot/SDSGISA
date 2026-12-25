@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 
 /** Point d'entrée : lit la configuration, démarre les threads, écoute le clavier. */
 public class AgentSerre {
+    private static final int PERIODE_MAX_MS = 3600000; // une heure
 
     public static void main(String[] args) {
         if (args.length != 1) {
@@ -28,11 +29,14 @@ public class AgentSerre {
         String hote = config.texte("serveur.hote");
 
         Thread simulation = new Thread(
-                new SimulateurCapteurs(serre, config.entier("simulation.periodeMs")), "simulation");
+                new SimulateurCapteurs(serre, config.entier("simulation.periodeMs", 1, PERIODE_MAX_MS)), "simulation");
         Thread udp = new Thread(
-                new EmetteurUDP(serre, hote, config.entier("serveur.portUDP"), config.entier("envoi.periodeMs")), "udp");
+                new EmetteurUDP(serre, hote, config.entier("serveur.portUDP", 1, 65535),
+                        config.entier("envoi.periodeMs", 1, PERIODE_MAX_MS)), "udp");
         Thread tcp = new Thread(
-                new EmetteurTCP(serre, hote, config.entier("serveur.portTCP")), "tcp");
+                new EmetteurTCP(serre, hote, config.entier("serveur.portTCP", 1, 65535),
+                        config.entier("tcp.delaiMs", 1, PERIODE_MAX_MS),
+                        config.entier("tcp.nouvelEssaiSecondes", 1, 3600)), "tcp");
         ScheduledExecutorService minuterie = Executors.newSingleThreadScheduledExecutor();
 
         serre.appliquerScenario(config.texte("scenario", "NORMAL"));
@@ -54,19 +58,21 @@ public class AgentSerre {
 
     /** Incidents prévus dans le fichier de configuration (facultatifs). */
     private static void programmerIncidents(ConfigAgent config, Serre serre, ScheduledExecutorService minuterie) {
-        int panne = config.entier("panne.apresSecondes", 0);
+        // On lit et on vérifie tous les réglages avant de programmer le premier incident
+        int panne = config.secondesFacultatives("panne.apresSecondes");
+        String capteur = panne > 0 ? config.texte("panne.capteur") : "";
+        int coupure = config.secondesFacultatives("coupure.apresSecondes");
+        int duree = coupure > 0 ? config.entier("coupure.dureeSecondes", 1, ConfigAgent.SECONDES_MAX) : 0;
+        int evenement = config.secondesFacultatives("evenement.apresSecondes");
+        String message = evenement > 0 ? config.texte("evenement.message") : "";
+
         if (panne > 0) {
-            String capteur = config.texte("panne.capteur");
             minuterie.schedule(() -> serre.changerPanne(capteur, true), panne, TimeUnit.SECONDS);
         }
-        int coupure = config.entier("coupure.apresSecondes", 0);
         if (coupure > 0) {
-            int duree = config.entier("coupure.dureeSecondes");
             minuterie.schedule(() -> serre.couperReseau(duree), coupure, TimeUnit.SECONDS);
         }
-        int evenement = config.entier("evenement.apresSecondes", 0);
         if (evenement > 0) {
-            String message = config.texte("evenement.message");
             minuterie.schedule(() -> serre.publier(TypeEvenement.EVENEMENT_CONFIGURE, null, message),
                     evenement, TimeUnit.SECONDS);
         }
