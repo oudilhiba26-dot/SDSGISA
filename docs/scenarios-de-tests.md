@@ -74,3 +74,5 @@ Avant de commencer : arrêter le serveur et supprimer `serveur/donnees`. Le [REA
 | `TestServices` | 31 | RMI, API REST, événements, comptes et rôles |
 
 Les 88 vérifications réussissent.
+
+Pour les agents, `TestAgent` (dossier `agents`) fait 11 vérifications : scénarios, alertes, réglages faux, messages refusés et coupures. Elles réussissent aussi.
