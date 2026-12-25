@@ -9,7 +9,10 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
-/** THREAD 3 : envoie les événements par TCP et recommence jusqu'à recevoir « OK ». */
+/**
+ * THREAD 3 : envoie les événements par TCP. Si le réseau échoue, il recommence.
+ * Si le serveur refuse le message, il l'abandonne et passe au suivant.
+ */
 public class EmetteurTCP implements Runnable {
     private static final int DELAI_MAX_MS = 3000;
     private static final int ATTENTE_AVANT_NOUVEL_ESSAI_MS = 3000;
@@ -27,22 +30,27 @@ public class EmetteurTCP implements Runnable {
     @Override
     public void run() {
         try {
-            envoyerJusquAuSucces(Json.identification(serre)); // toujours le premier message
+            envoyerJusquaReponse(Json.identification(serre)); // toujours le premier message
             while (!Thread.currentThread().isInterrupted()) {
                 String evenement = serre.fileEvenements.take(); // dort tant que la file est vide
-                envoyerJusquAuSucces(evenement);
+                envoyerJusquaReponse(evenement);
             }
         } catch (InterruptedException e) {
             // arrêt demandé
         }
     }
 
-    private void envoyerJusquAuSucces(String json) throws InterruptedException {
+    private void envoyerJusquaReponse(String json) throws InterruptedException {
         while (true) {
             if (!serre.reseauCoupe()) {
                 try {
-                    envoyer(json);
-                    System.out.println("[TCP] confirme : " + json);
+                    String reponse = envoyer(json);
+                    if (reponse.equals("OK")) {
+                        System.out.println("[TCP] confirme : " + json);
+                    } else {
+                        // Renvoyer le même message donnerait le même refus et bloquerait les suivants
+                        System.out.println("[TCP] refuse par le serveur (" + reponse + "), abandonne : " + json);
+                    }
                     return;
                 } catch (IOException e) {
                     System.out.println("[TCP] echec (" + e.getMessage() + "), nouvel essai dans 3 s");
@@ -52,8 +60,8 @@ public class EmetteurTCP implements Runnable {
         }
     }
 
-    /** Une connexion par message : se connecter, envoyer une ligne, lire OK, fermer. */
-    private void envoyer(String json) throws IOException {
+    /** Une connexion par message : se connecter, envoyer une ligne, lire la réponse, fermer. */
+    private String envoyer(String json) throws IOException {
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(hote, port), DELAI_MAX_MS);
             socket.setSoTimeout(DELAI_MAX_MS);
@@ -67,9 +75,10 @@ public class EmetteurTCP implements Runnable {
             sortie.flush();
 
             String reponse = entree.readLine();
-            if (!"OK".equals(reponse)) {
-                throw new IOException("reponse inattendue du serveur : " + reponse);
+            if (reponse == null) {
+                throw new IOException("connexion fermee sans reponse");
             }
+            return reponse;
         }
     }
 }
