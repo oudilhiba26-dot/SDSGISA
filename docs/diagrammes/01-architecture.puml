@@ -15,7 +15,7 @@ rectangle "Serveur central (un programme Java)" {
   component "API REST" as rest
   component "Service RMI" as rmi
 }
-component "Interface Web\n(à compléter)" as web #FFF8E1
+component "Interface Web\n(React et TypeScript)" as web
 component "Client Java\nde démonstration" as cli
 a1 --> rec
 a2 --> rec : " mesures : UDP 5000\n événements : TCP 5001"

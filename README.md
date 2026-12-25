@@ -10,11 +10,12 @@ Agents (un programme par serre)              Serveur central              Utilis
 
 ## Installer
 
-Il faut seulement un JDK, version 11 ou plus récente. Pour vérifier : `javac -version`. Aucune bibliothèque et aucune base de données ne sont nécessaires.
+- **Agents et serveur** : un JDK, version 11 ou plus récente. Pour vérifier : `javac -version`. Aucune bibliothèque et aucune base de données ne sont nécessaires.
+- **Interface Web** : [Node.js](https://nodejs.org), version 22.12 ou plus récente. Pour vérifier : `node -v`. Le premier lancement télécharge les bibliothèques : il faut une connexion Internet.
 
 ## Lancer
 
-**Windows :** double-clic sur `lancer-tout.bat`. Il compile le projet, puis ouvre quatre fenêtres : le serveur et les 3 agents.
+**Windows :** double-clic sur `lancer-tout.bat`. Il compile le projet, puis ouvre cinq fenêtres : le serveur, les 3 agents et l'interface Web. Le navigateur s'ouvre quand l'interface est prête. Sans Node.js, le serveur et les agents démarrent quand même.
 
 **À la main**, avec un terminal par programme :
 
@@ -23,8 +24,11 @@ Il faut seulement un JDK, version 11 ou plus récente. Pour vérifier : `javac -
 | 1 | `serveur` | `sh compiler.sh` (Windows : `compiler.bat`), puis `java -cp out serveur.ServeurCentral config/serveur.properties` |
 | 2 | `agents` | `sh compiler.sh` (Windows : `compiler.bat`), puis `java -cp out agent.AgentSerre config/serre1.properties` |
 | 3 et 4 | `agents` | La même commande `java`, avec `serre2.properties`, puis `serre3.properties` |
+| 5 | `interface-web` | `npm install`, puis `npm run dev`. Ouvrir ensuite http://localhost:5173 |
 
 ## Utiliser
+
+**Interface Web.** Se connecter sur http://localhost:5173 avec un des comptes ci-dessous. Elle affiche les serres, leurs mesures, les alertes et les notifications, et permet de gérer les interventions. Plus de détails dans [interface-web/README.md](interface-web/README.md).
 
 **Fenêtre du serveur.** Elle affiche les messages reçus. Commandes : `serres`, `alertes`, `interventions`, `historique SERRE_01`, `quitter`.
 
@@ -47,11 +51,11 @@ Il faut seulement un JDK, version 11 ou plus récente. Pour vérifier : `javac -
 ## Configurer
 
 - **Serveur** : `serveur/config/serveur.properties` (ports, seuils, délai d'inactivité, équipes, comptes initiaux, durée d'une session).
-- **Agents** : un fichier par serre dans `agents/config`. Pour ajouter une serre, copier un fichier, changer `serre.id`, puis lancer un agent avec ce fichier. Chaque identifiant doit être unique. Les scénarios sont aussi dans ces fichiers : `scenario.CANICULE.temperature=42` fixe la température visée en canicule. Pour ajouter un scénario, il suffit d'ajouter une ligne avec un nouveau nom.
-- **Plusieurs ordinateurs** : mettre l'adresse IP du serveur dans `serveur.hote` pour chaque agent et dans `rmi.hote` pour le serveur.
+- **Agents** : un fichier par serre dans `agents/config`. Pour ajouter une serre, copier un fichier, changer `serre.id`, puis lancer un agent avec ce fichier. Chaque identifiant doit être unique. Les scénarios sont aussi dans ces fichiers : `scenario.CANICULE.temperature=42` fixe la température visée en canicule. Pour ajouter un scénario, il suffit d'ajouter une ligne avec un nouveau nom, en majuscules.
+- **Plusieurs ordinateurs** : mettre l'adresse IP du serveur dans `serveur.hote` pour chaque agent et dans `rmi.hote` pour le serveur. Si l'interface n'est pas sur l'ordinateur du serveur, changer aussi `VITE_SERVEUR` dans `interface-web/.env`.
 - **Seuils** : ceux du serveur décident. Si un agent a d'autres seuils, ses événements sont gardés dans l'historique mais n'ouvrent pas d'alerte.
 
-L'historique est dans `serveur/donnees`, en fichiers CSV. Ne pas les enregistrer depuis Excel : utiliser l'export CSV. Pour repartir de zéro : arrêter le serveur, puis supprimer ce dossier.
+L'historique est dans `serveur/donnees`, en fichiers CSV. Ne pas les enregistrer depuis Excel : utiliser l'export CSV. Pour repartir de zéro : arrêter le serveur et les agents, supprimer ce dossier, puis tout relancer.
 
 ## Tester
 
@@ -83,6 +87,7 @@ Les tests à montrer en démonstration sont dans [docs/scenarios-de-tests.md](do
 | `serveur/src/serveur/json` | Lecture et écriture du JSON |
 | `serveur/src/client` | Le client RMI de démonstration |
 | `serveur/src/test` | Les tests automatiques |
+| `interface-web` | L'interface Web (React et TypeScript) |
 | `docs` | Scénarios de tests et diagrammes UML |
 
 ## Problèmes fréquents
@@ -92,4 +97,5 @@ Les tests à montrer en démonstration sont dans [docs/scenarios-de-tests.md](do
 | `port UDP 5000 indisponible` | Un autre serveur est déjà lancé : le fermer |
 | `[TCP] echec` dans un agent | Le serveur n'est pas lancé. L'agent réessaie seul toutes les 3 secondes |
 | `javac` n'est pas reconnu | Installer un JDK et ajouter son dossier `bin` à la variable `PATH` |
-| Une serre reste « pas encore identifiee » | Redémarrer son agent : il s'identifie seulement au démarrage |
+| `npm` n'est pas reconnu | Installer Node.js, puis ouvrir un nouveau terminal |
+| Une serre reste « pas encore identifiee », ou sans nom dans l'interface | Redémarrer son agent : il s'identifie seulement au démarrage |

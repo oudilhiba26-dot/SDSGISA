@@ -2,7 +2,7 @@
 
 Tests faits le 25 décembre 2026 sous Linux, avec le vrai serveur et les 3 agents. Tous les résultats sont conformes. Les heures et les valeurs changent à chaque exécution, car les capteurs varient au hasard.
 
-Avant de commencer : arrêter le serveur et supprimer `serveur/donnees`. Le [README](../README.md) explique comment lancer les programmes.
+Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/donnees`. Le [README](../README.md) explique comment lancer les programmes.
 
 **À faire par le groupe :** refaire ces tests sur l'ordinateur de la démonstration et ajouter une capture d'écran pour chacun.
 
@@ -63,16 +63,29 @@ Avant de commencer : arrêter le serveur et supprimer `serveur/donnees`. Le [REA
 | 7.1 | Fermer brutalement le serveur, puis le relancer | Tout est retrouvé | `Historique relu : 3 serre(s), 7 alerte(s), 4 intervention(s)` |
 | 7.2 | Taper `interventions` | L'équipe affectée est toujours occupée | Équipes libres : `EQUIPE_2` et `EQUIPE_3` |
 
+## 8. Interface Web
+
+| N° | Action | Résultat attendu | Résultat obtenu |
+|---|---|---|---|
+| 8.1 | Se connecter avec `admin` | Le tableau de bord montre les 3 serres et leur état | « 2 serres demandent votre attention », 2 en alerte, 1 normale |
+| 8.2 | Chercher `fraises` | Une seule serre affichée | SERRE_02, Kenitra |
+| 8.3 | Ouvrir SERRE_02 | Mesures, alertes en cours et courbes | 2 alertes ouvertes (température 35,1 °C et humidité de l'air 39,7 %), 3 courbes |
+| 8.4 | Ouvrir les notifications | Alertes et événements importants des 3 serres | Alertes, capteur en panne, « Ouverture de la porte principale », agents connectés |
+| 8.5 | Avec `technicien`, créer deux interventions | Création possible, mais pas d'affectation ni de page Utilisateurs | 2 interventions créées, bouton et page absents |
+| 8.6 | Dans deux fenêtres `admin`, donner la même équipe aux deux interventions en même temps | Une seule affectation acceptée | La seconde fenêtre affiche `EQUIPE_1 est deja occupee par une autre intervention` |
+| 8.7 | Prendre en charge, puis clôturer l'intervention affectée | Elle passe dans « Clôturée » | 1 à affecter, 1 clôturée |
+| 8.8 | Arrêter le serveur, puis le relancer | Un bandeau, puis une demande de reconnexion | « Le serveur central ne répond pas », puis « Votre session est terminée, reconnectez-vous. » |
+
 ## Tests automatiques
 
 | Classe | Vérifications | Sujet |
 |---|---|---|
 | `TestReception` | 12 | UDP, TCP, messages invalides, 100 agents |
 | `TestAlertes` | 22 | Seuils, pannes, agents inactifs, UDP et TCP simultanés |
-| `TestHistorique` | 11 | Fichiers CSV, redémarrage, écritures simultanées |
+| `TestHistorique` | 13 | Fichiers CSV, redémarrage, écritures simultanées, fichier mal encodé |
 | `TestInterventions` | 12 | Étapes, équipes, demandes simultanées |
-| `TestServices` | 31 | RMI, API REST, événements, comptes et rôles |
+| `TestServices` | 33 | RMI, API REST, événements, comptes et rôles |
 
-Les 88 vérifications réussissent.
+Les 92 vérifications réussissent.
 
 Pour les agents, `TestAgent` (dossier `agents`) fait 11 vérifications : scénarios, alertes, réglages faux, messages refusés et coupures. Elles réussissent aussi.
