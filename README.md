@@ -67,6 +67,8 @@ java -cp out test.TestInterventions
 java -cp out test.TestServices
 ```
 
+Dans le dossier `agents`, après la compilation : `java -cp out test.TestAgent`.
+
 Les tests à montrer en démonstration sont dans [docs/scenarios-de-tests.md](docs/scenarios-de-tests.md).
 
 ## Organisation du code
