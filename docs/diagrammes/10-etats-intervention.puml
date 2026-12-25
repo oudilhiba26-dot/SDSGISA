@@ -1,0 +1,11 @@
+@startuml
+!include style.iuml
+left to right direction
+skinparam stateBackgroundColor #F3F8F3
+skinparam stateBorderColor #3B7A57
+[*] --> CREEE : creer
+CREEE --> AFFECTEE : affecter\n(équipe libre)
+AFFECTEE --> EN_COURS : prendreEnCharge
+EN_COURS --> CLOTUREE : cloturer\n(équipe libérée)
+CLOTUREE --> [*]
+@enduml

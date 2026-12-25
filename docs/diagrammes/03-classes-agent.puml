@@ -1,0 +1,60 @@
+@startuml
+!include style.iuml
+class AgentSerre {
+  + {static} main(args)
+}
+class ConfigAgent {
+  - props : Properties
+  + texte(cle) : String
+  + entier(cle) : int
+  + decimal(cle) : double
+}
+class Serre {
+  ~ id, nom, site : String
+  ~ surface : double
+  ~ fileEvenements : BlockingQueue<String>
+  - finCoupure : long {volatile}
+  + publier(type, capteur, message)
+  + changerPanne(capteur, panne)
+  + appliquerScenario(scenario)
+  + couperReseau(secondes)
+}
+class Capteur {
+  - valeur, cible : double
+  - seuilMin, seuilMax : double
+  - enPanne, enAlerte : boolean
+  + evoluer() {synchronized}
+  + verifierSeuils() : TypeEvenement {synchronized}
+  + lire() : Double {synchronized}
+}
+interface Runnable
+class SimulateurCapteurs
+class EmetteurUDP
+class EmetteurTCP
+class Json {
+  + {static} mesure(serre)
+  + {static} identification(serre)
+  + {static} evenement(...)
+}
+enum TypeEvenement {
+  IDENTIFICATION
+  DEPASSEMENT_SEUIL
+  RETOUR_NORMAL
+  CAPTEUR_DEFAILLANT
+  CAPTEUR_REPARE
+  EVENEMENT_CONFIGURE
+}
+AgentSerre .right.> ConfigAgent : lit
+AgentSerre ..> Serre : crée
+Runnable <|.. SimulateurCapteurs
+Runnable <|.. EmetteurUDP
+Runnable <|.. EmetteurTCP
+SimulateurCapteurs --> Serre
+EmetteurUDP --> Serre
+EmetteurTCP --> Serre
+Serre *-- "3" Capteur
+Capteur .right.> TypeEvenement
+Serre .left.> Json
+EmetteurUDP ..> Json
+EmetteurTCP ..> Json
+@enduml

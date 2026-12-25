@@ -1,0 +1,38 @@
+@startuml
+!include style.iuml
+skinparam nodesep 12
+left to right direction
+actor "Technicien" as tech
+actor "Administrateur" as admin
+actor "Agent de serre" as agent
+admin -up-|> tech
+rectangle "Système de gestion des serres" {
+  usecase "Se connecter" as c0
+  usecase "Rechercher et consulter\nles serres" as c1
+  usecase "Consulter les mesures\net les statistiques" as c2
+  usecase "Consulter les alertes" as c3
+  usecase "Exporter en CSV" as c4
+  usecase "Créer une intervention" as c5
+  usecase "Prendre en charge puis\nclôturer une intervention" as c6
+  usecase "Affecter une équipe" as c7
+  usecase "Gérer les comptes" as c8
+  usecase "S'identifier" as a1
+  usecase "Envoyer les mesures" as a2
+  usecase "Signaler un événement" as a3
+  usecase "Ouvrir ou fermer\nune alerte" as a4
+}
+tech -- c0
+tech -- c1
+tech -- c2
+tech -- c3
+tech -- c4
+tech -- c5
+tech -- c6
+admin -- c7
+admin -- c8
+a1 -- agent
+a2 -- agent
+a3 -- agent
+a4 ..> a2 : <<extend>>
+a4 ..> a3 : <<extend>>
+@enduml

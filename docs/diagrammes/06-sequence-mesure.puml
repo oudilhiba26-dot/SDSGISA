@@ -1,0 +1,25 @@
+@startuml
+!include style.iuml
+hide footbox
+participant "Agent\n:EmetteurUDP" as a
+participant ":RecepteurUDP" as u
+participant ":RegistreSerres" as r
+participant ":EtatSerre" as e
+participant ":Historique" as h
+participant ":GestionnaireAlertes" as g
+loop toutes les 5 s
+  a ->> u : paquet UDP (JSON)
+  u -> r : traiterMesure(message)
+  r -> r : vérifier les champs
+  r -> e : noterMessageRecu(heure du serveur)
+  r -> e : recevoirMesure(mesure)
+  r -> h : enregistrerMesure(mesure)
+  r -> g : verifierMesure(mesure)
+  alt valeur hors des seuils, pas d'alerte ouverte
+    g -> h : enregistrerAlerte(alerte ouverte)
+  else valeur revenue à la normale, alerte ouverte
+    g -> h : enregistrerAlerte(alerte fermée)
+  end
+end
+note over a, u : Aucune réponse : un paquet perdu\nest remplacé par le suivant
+@enduml

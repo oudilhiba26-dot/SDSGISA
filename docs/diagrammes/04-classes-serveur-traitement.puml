@@ -1,0 +1,68 @@
+@startuml
+!include style.iuml
+interface Runnable
+class RecepteurUDP {
+  - socket : DatagramSocket
+}
+class RecepteurTCP {
+  - serveur : ServerSocket
+  - groupe : ExecutorService
+}
+class SurveillantAgents {
+  - delaiMs : int
+}
+class RegistreSerres {
+  - serres : ConcurrentHashMap<String, EtatSerre>
+  + traiterMesure(message)
+  + traiterEvenement(message) : boolean
+  + trouver(id) : EtatSerre
+  + lister() : List<EtatSerre>
+}
+class EtatSerre {
+  - id, nom, site : String
+  - dernierMessage : LocalDateTime
+  + recevoirMesure(mesure) {synchronized}
+  + estNouveau(evenement) : boolean {synchronized}
+  + silenceMs() : long {synchronized}
+  + fiche(statut) : FicheSerre {synchronized}
+}
+class GestionnaireAlertes {
+  - ouvertes : Map<String, Alerte>
+  + verifierMesure(mesure) {synchronized}
+  + traiterEvenement(evenement) {synchronized}
+  + signalerActivite(id, inactif, date) {synchronized}
+  + statut(id) : StatutSerre {synchronized}
+}
+class Seuils {
+  + estHorsSeuils(id, capteur, valeur) : boolean
+  + estRevenueNormale(id, capteur, valeur) : boolean
+}
+class Historique {
+  + enregistrerMesure(mesure)
+  + enregistrerAlerte(alerte)
+  + parcourirMesures(id, depuis, jusqua, action)
+}
+class JournalCsv {
+  + ecrire(champs) {synchronized}
+  + parcourir(action)
+}
+class Alerte {
+  - numero : int
+  - type : TypeAlerte
+  - debut, fin : LocalDateTime
+}
+Runnable <|.. RecepteurUDP
+Runnable <|.. RecepteurTCP
+Runnable <|.. SurveillantAgents
+RecepteurUDP --> RegistreSerres
+RecepteurTCP --> RegistreSerres
+SurveillantAgents --> RegistreSerres
+SurveillantAgents --> GestionnaireAlertes
+RegistreSerres *-- "0..*" EtatSerre
+RegistreSerres --> GestionnaireAlertes
+RegistreSerres --> Historique
+GestionnaireAlertes --> Seuils
+GestionnaireAlertes o-- "0..*" Alerte
+GestionnaireAlertes --> Historique
+Historique *-- "6" JournalCsv
+@enduml

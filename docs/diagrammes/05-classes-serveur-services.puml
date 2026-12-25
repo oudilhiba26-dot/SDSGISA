@@ -1,0 +1,76 @@
+@startuml
+!include style.iuml
+interface Remote
+interface ServiceSerres <<RMI>> {
+  + connecter(nom, motDePasse) : Session
+  + listerSerres(jeton, id, site, statut)
+  + listerMesures(jeton, id, depuis, jusqua)
+  + affecterIntervention(jeton, numero, equipe)
+  + ... (17 méthodes au total)
+}
+class ServiceSerresImpl
+class ServeurRmi {
+  + demarrer(service)
+}
+class ApiRest {
+  - routes : List<Route>
+}
+class ClientRmi {
+  + {static} main(args)
+}
+class GestionnaireUtilisateurs {
+  - utilisateurs : Map<String, Utilisateur>
+  - sessions : Map<String, Session>
+  + connecter(nom, motDePasse) : Session
+  + verifier(jeton) : Session
+  + verifierAdministrateur(jeton) : Session
+}
+class GestionnaireInterventions {
+  - equipes : List<String>
+  + creer(serreId, description) {synchronized}
+  + affecter(numero, equipe) {synchronized}
+  + prendreEnCharge(numero) {synchronized}
+  + cloturer(numero) {synchronized}
+}
+class RegistreSerres
+class GestionnaireAlertes
+class Historique
+class Session {
+  - jeton : String
+  - expiration : LocalDateTime
+}
+class Utilisateur {
+  - sel, empreinte : String
+}
+enum Role {
+  ADMINISTRATEUR
+  TECHNICIEN
+}
+class Intervention {
+  - numero : int
+  - serreId, equipe : String
+  - etat : EtatIntervention
+}
+enum EtatIntervention {
+  CREEE
+  AFFECTEE
+  EN_COURS
+  CLOTUREE
+}
+Remote <|-- ServiceSerres
+ServiceSerres <|.. ServiceSerresImpl
+ServeurRmi --> ServiceSerres : publie
+ClientRmi ..> ServiceSerres : appelle à distance
+ApiRest --> ServiceSerres
+ServiceSerresImpl --> GestionnaireUtilisateurs
+ServiceSerresImpl --> GestionnaireInterventions
+ServiceSerresImpl --> RegistreSerres
+ServiceSerresImpl --> GestionnaireAlertes
+ServiceSerresImpl --> Historique
+GestionnaireUtilisateurs o-- "0..*" Utilisateur
+GestionnaireUtilisateurs o-- "0..*" Session
+Utilisateur --> Role
+Session --> Role
+GestionnaireInterventions o-- "0..*" Intervention
+Intervention --> EtatIntervention
+@enduml

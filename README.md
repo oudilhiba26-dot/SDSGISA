@@ -1,0 +1,95 @@
+# SDSGISA : surveillance et gestion de serres agricoles
+
+Projet de Programmation Systèmes Distribués, 2026-2027. Des agents Java simulent les capteurs de plusieurs serres. Un serveur central reçoit leurs mesures, ouvre des alertes et organise les interventions des équipes. Une interface Web et un client Java utilisent ses services.
+
+```
+Agents (un programme par serre)              Serveur central              Utilisateurs
+  mesures toutes les 5 s  ---- UDP 5000 ---->                <-- HTTP 8080 ---  Interface Web (API REST)
+  événements importants   ---- TCP 5001 ---->                <-- RMI 1099 ----  Client Java
+```
+
+## Installer
+
+Il faut seulement un JDK, version 11 ou plus récente. Pour vérifier : `javac -version`. Aucune bibliothèque et aucune base de données ne sont nécessaires.
+
+## Lancer
+
+**Windows :** double-clic sur `lancer-tout.bat`. Il compile le projet, puis ouvre quatre fenêtres : le serveur et les 3 agents.
+
+**À la main**, avec un terminal par programme :
+
+| Terminal | Dossier | Commandes |
+|---|---|---|
+| 1 | `serveur` | `sh compiler.sh` (Windows : `compiler.bat`), puis `java -cp out serveur.ServeurCentral config/serveur.properties` |
+| 2 | `agents` | `sh compiler.sh` (Windows : `compiler.bat`), puis `java -cp out agent.AgentSerre config/serre1.properties` |
+| 3 et 4 | `agents` | La même commande `java`, avec `serre2.properties`, puis `serre3.properties` |
+
+`agents/demo.bat` lance `ServeurTest`, un petit serveur qui sert seulement à tester les agents. Il faut le fermer avant de lancer le vrai serveur, car les deux utilisent les mêmes ports.
+
+## Utiliser
+
+**Fenêtre du serveur.** Elle affiche les messages reçus. Commandes : `serres`, `alertes`, `interventions`, `historique SERRE_01`, `quitter`.
+
+**Fenêtre d'un agent.** Elle sert à provoquer une situation :
+
+| Commande | Effet |
+|---|---|
+| `scenario CANICULE` | La température monte et dépasse le seuil. Autres choix : `NORMAL`, `SECHERESSE`, `GEL` |
+| `panne temperature`, puis `reparer temperature` | Simule une panne de capteur |
+| `coupure 20` | Coupe le réseau de l'agent pendant 20 secondes |
+| `quitter` | Arrête l'agent |
+
+**API REST.** Toutes les adresses sont dans [serveur/API.md](serveur/API.md).
+
+**Client RMI.** Avec le serveur et un agent lancés : `client-rmi.bat`, ou dans le dossier `serveur` :
+`java -cp out client.ClientRmi localhost 1099 admin admin123`. Il montre aussi deux responsables qui demandent la même équipe au même moment.
+
+**Comptes créés au premier démarrage :** `admin` / `admin123` (administrateur) et `technicien` / `tech123`. Le technicien ne peut ni affecter une équipe, ni gérer les comptes. Il faut changer ces mots de passe avant d'utiliser le serveur ailleurs que sur son ordinateur.
+
+## Configurer
+
+- **Serveur** : `serveur/config/serveur.properties` (ports, seuils, délai d'inactivité, équipes, comptes initiaux, durée d'une session).
+- **Agents** : un fichier par serre dans `agents/config`. Pour ajouter une serre, copier un fichier, changer `serre.id`, puis lancer un agent avec ce fichier. Chaque identifiant doit être unique.
+- **Plusieurs ordinateurs** : mettre l'adresse IP du serveur dans `serveur.hote` pour chaque agent et dans `rmi.hote` pour le serveur.
+- **Seuils** : ceux du serveur décident. Si un agent a d'autres seuils, ses événements sont gardés dans l'historique mais n'ouvrent pas d'alerte.
+
+L'historique est dans `serveur/donnees`, en fichiers CSV. Pour repartir de zéro : arrêter le serveur, puis supprimer ce dossier.
+
+## Tester
+
+Dans le dossier `serveur`, après la compilation :
+
+```
+java -cp out test.TestReception
+java -cp out test.TestAlertes
+java -cp out test.TestHistorique
+java -cp out test.TestInterventions
+java -cp out test.TestServices
+```
+
+Les tests à montrer en démonstration sont dans [docs/scenarios-de-tests.md](docs/scenarios-de-tests.md).
+
+## Organisation du code
+
+| Dossier | Contenu |
+|---|---|
+| `agents` | Les agents de surveillance |
+| `serveur/src/serveur` | Le démarrage du serveur, sa configuration et sa console |
+| `serveur/src/serveur/acces` | Réception UDP et TCP, API REST, publication RMI |
+| `serveur/src/serveur/services` | Les services communs à REST et à RMI, avec la vérification des droits |
+| `serveur/src/serveur/traitement` | Les règles : serres, alertes, interventions, comptes, agents inactifs |
+| `serveur/src/serveur/stockage` | L'historique dans les fichiers CSV |
+| `serveur/src/serveur/commun` | L'interface RMI et les objets échangés |
+| `serveur/src/serveur/json` | Lecture et écriture du JSON |
+| `serveur/src/client` | Le client RMI de démonstration |
+| `serveur/src/test` | Les tests automatiques |
+| `docs` | Scénarios de tests et diagrammes UML |
+
+## Problèmes fréquents
+
+| Message | Solution |
+|---|---|
+| `port UDP 5000 indisponible` | Un autre serveur ou `ServeurTest` est déjà lancé : le fermer |
+| `[TCP] echec` dans un agent | Le serveur n'est pas lancé. L'agent réessaie seul toutes les 3 secondes |
+| `javac` n'est pas reconnu | Installer un JDK et ajouter son dossier `bin` à la variable `PATH` |
+| Une serre reste « pas encore identifiee » | Redémarrer son agent : il s'identifie seulement au démarrage |

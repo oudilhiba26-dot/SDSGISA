@@ -1,0 +1,30 @@
+@startuml
+!include style.iuml
+skinparam nodesep 45
+skinparam ranksep 45
+rectangle "Agents (un processus Java par serre)" {
+  component "Agent SERRE_01" as a1
+  component "Agent SERRE_02" as a2
+  component "Agent SERRE_03" as a3
+}
+rectangle "Serveur central (un programme Java)" {
+  component "Réception UDP et TCP" as rec
+  component "Services\n(ServiceSerresImpl)" as svc
+  component "Traitement\nserres, alertes, interventions,\nutilisateurs, surveillance" as tr
+  database "Historique\n6 fichiers CSV" as csv
+  component "API REST" as rest
+  component "Service RMI" as rmi
+}
+component "Interface Web\n(à compléter)" as web #FFF8E1
+component "Client Java\nde démonstration" as cli
+a1 --> rec
+a2 --> rec : " mesures : UDP 5000\n événements : TCP 5001"
+a3 --> rec
+web --> rest : " HTTP 8080, JSON"
+cli --> rmi : " RMI 1099"
+rest --> svc
+rmi --> svc
+rec ---> tr
+svc --> tr
+tr --> csv
+@enduml

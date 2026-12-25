@@ -1,0 +1,23 @@
+@startuml
+!include style.iuml
+hide footbox
+actor "Responsable A" as a
+actor "Responsable B" as b
+participant ":ServiceSerresImpl" as s
+participant ":GestionnaireInterventions" as g
+a -> s : affecterIntervention(jeton, 1, EQUIPE_1)
+b -> s : affecterIntervention(jeton, 2, EQUIPE_1)
+s -> g : affecter(1, EQUIPE_1)
+activate g #C8E6C9
+s -> g : affecter(2, EQUIPE_1)
+note right of g : le verrou est pris par A,\nle thread de B attend
+g -> g : EQUIPE_1 est libre
+g --> s : intervention AFFECTEE
+deactivate g
+s --> a : accepté
+activate g #FFCDD2
+g -> g : EQUIPE_1 est occupée
+g --> s : IllegalStateException
+deactivate g
+s --> b : refusé (HTTP 409 avec REST)
+@enduml
