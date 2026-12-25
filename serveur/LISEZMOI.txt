@@ -1,0 +1,19 @@
+SERVEUR CENTRAL - lancement (JDK 11 ou plus recent, aucune bibliotheque)
+
+Etape 1 : reception UDP, reception TCP et etat des serres.
+
+Windows : double-clic sur compiler.bat, puis sur lancer.bat
+
+A la main, dans un terminal ouvert dans ce dossier :
+  javac --release 11 -encoding UTF-8 -d out src/serveur/*.java src/test/*.java
+  java -cp out serveur.ServeurCentral config/serveur.properties
+
+Commandes dans la fenetre du serveur :
+  serres    affiche les serres connues et leurs dernieres mesures
+  quitter   arrete le serveur
+
+Ensuite, lancer les agents dans d'autres fenetres. Il faut fermer ServeurTest avant :
+deux programmes ne peuvent pas ecouter sur les memes ports.
+
+Tests automatiques :
+  java -cp out test.TestReception
