@@ -46,7 +46,8 @@ async function envoyer(methode: string, chemin: string, corps?: unknown, signal?
 
   // Le serveur explique toujours l'erreur : {"erreur": "explication"}
   const explication = await reponse.json().then((d) => d?.erreur as string | undefined, () => undefined)
-  if (reponse.status === 401 && jeton) surSessionExpiree()
+  // On compare les jetons : une réponse en retard ne doit pas fermer une session déjà quittée ou remplacée
+  if (reponse.status === 401 && jeton && lireSession()?.jeton === jeton) surSessionExpiree()
   // Sans explication, une erreur 5xx vient du proxy de Vite : le serveur est arrêté
   if (reponse.status >= 500 && !explication) throw new ErreurApi(0, INJOIGNABLE)
   throw new ErreurApi(reponse.status, explication ?? `Erreur ${reponse.status}`)

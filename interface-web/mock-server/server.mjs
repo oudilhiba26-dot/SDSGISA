@@ -1,4 +1,4 @@
-// Serveur SIMULÉ : imite l'API du serveur central Java décrite dans docs/API.md.
+// Serveur SIMULÉ : imite l'API du serveur central Java décrite dans serveur/API.md.
 // Il sert à travailler sur l'interface quand le vrai serveur n'est pas disponible.
 // Aucune dépendance : `node mock-server/server.mjs`.
 import http from 'node:http'

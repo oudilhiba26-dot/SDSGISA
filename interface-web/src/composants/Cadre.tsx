@@ -5,9 +5,10 @@ import { useSupervision, type Notification, type Supervision } from '../hooks/us
 import { ROLES, fmtDate, ilYA } from '../utils/format'
 import { Attente } from './Commun'
 
-const CLE_LUES = 'serres.notificationsLues'
-const lireLues = (): Set<string> => {
-  try { return new Set(JSON.parse(localStorage.getItem(CLE_LUES) ?? '[]')) } catch { return new Set() }
+/** Chaque compte a sa propre liste de notifications lues */
+const cleLues = (nom = '') => `serres.notificationsLues.${nom}`
+const lireLues = (nom?: string): Set<string> => {
+  try { return new Set(JSON.parse(localStorage.getItem(cleLues(nom)) ?? '[]')) } catch { return new Set() }
 }
 const lien = (n: Notification) => (n.type === 'INTERVENTION' ? '/interventions' : `/serres/${encodeURIComponent(n.serreId)}`)
 const AUCUNE: Notification[] = []
@@ -17,7 +18,7 @@ export function Cadre() {
   const { session, estAdmin, deconnexion } = useAuth()
   const { donnees, erreur, recharger } = useSupervision()
   const notifications = donnees?.notifications ?? AUCUNE
-  const [lues, setLues] = useState(lireLues)
+  const [lues, setLues] = useState(() => lireLues(session?.nom))
   const [ouvert, setOuvert] = useState(false)
   const [annonces, setAnnonces] = useState<Notification[]>([])
   const connues = useRef<Set<string> | null>(null)
@@ -46,7 +47,7 @@ export function Cadre() {
     if (ouvert) {
       const cles = notifications.map((n) => n.cle)
       setLues(new Set(cles))
-      try { localStorage.setItem(CLE_LUES, JSON.stringify(cles)) } catch { /* stockage indisponible */ }
+      try { localStorage.setItem(cleLues(session?.nom), JSON.stringify(cles)) } catch { /* stockage indisponible */ }
     } else {
       setAnnonces([])
     }

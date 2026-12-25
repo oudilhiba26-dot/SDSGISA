@@ -119,8 +119,6 @@ th, td { text-align: left; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(
 thead th { color: var(--encre-2); font-weight: 600; border-bottom-color: var(--trait-fort); }
 .releves .valeur { font-size: 1.2rem; font-weight: 700; }
 .defilement { overflow-x: auto; position: relative; }
-.actions-ligne { white-space: nowrap; }
-.actions-ligne button + button { margin-left: 1rem; }
 .pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; }
 
 /* Détail */

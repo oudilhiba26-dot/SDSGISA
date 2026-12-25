@@ -7,6 +7,8 @@ import type { Role, Session } from '../api/types'
 interface ContexteAuth {
   session: Session | null
   estAdmin: boolean
+  /** true si le serveur a mis fin à la session, false après une déconnexion volontaire */
+  expiree: boolean
   connexion: (nom: string, motDePasse: string) => Promise<void>
   deconnexion: () => void
 }
@@ -16,18 +18,20 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
   // Après un rechargement de page, la session est relue dans le navigateur.
   // Si le jeton n'est plus valable, la première requête reçoit 401 et ramène à la connexion.
   const [session, setSession] = useState(lireSession)
+  const [expiree, setExpiree] = useState(false)
 
   const oublier = () => { enregistrerSession(null); setSession(null) }
-  useEffect(() => definirSessionExpiree(oublier), [])
+  useEffect(() => definirSessionExpiree(() => { setExpiree(true); oublier() }), [])
 
   const connexion = async (nom: string, motDePasse: string) => {
     const s = await api.connexion(nom, motDePasse)
     enregistrerSession(s)
+    setExpiree(false)
     setSession(s)
   }
   const deconnexion = () => { api.deconnexion().catch(() => {}); oublier() }
 
-  return <Contexte value={{ session, estAdmin: session?.role === 'ADMINISTRATEUR', connexion, deconnexion }}>{children}</Contexte>
+  return <Contexte value={{ session, estAdmin: session?.role === 'ADMINISTRATEUR', expiree, connexion, deconnexion }}>{children}</Contexte>
 }
 
 export function useAuth() {

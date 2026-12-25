@@ -1,4 +1,4 @@
-// MODÈLE : les objets renvoyés par le serveur central (voir docs/API.md)
+// MODÈLE : les objets renvoyés par le serveur central (voir serveur/API.md)
 
 export type Role = 'ADMINISTRATEUR' | 'TECHNICIEN'
 export type StatutSerre = 'NORMAL' | 'ALERTE' | 'INACTIF'
