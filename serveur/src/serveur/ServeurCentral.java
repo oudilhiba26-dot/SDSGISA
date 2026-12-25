@@ -1,6 +1,7 @@
 package serveur;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Paths;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -39,7 +40,7 @@ public class ServeurCentral {
             System.out.println("Configuration invalide : " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             System.out.println("Demarrage impossible : " + e.getMessage());
         }
         System.exit(1); // libère les ports déjà ouverts
@@ -128,7 +129,7 @@ public class ServeurCentral {
             return ouverture.ouvrir();
         } catch (IOException e) {
             throw new IOException("port " + port + " indisponible (" + e.getMessage()
-                    + "). Un autre programme (ServeurTest ?) l'utilise peut-etre deja.", e);
+                    + "). Le serveur est peut-etre deja lance, ou un autre programme utilise ce port.", e);
         }
     }
 }

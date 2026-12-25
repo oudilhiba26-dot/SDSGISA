@@ -51,7 +51,7 @@ Il faut seulement un JDK, version 11 ou plus récente. Pour vérifier : `javac -
 - **Plusieurs ordinateurs** : mettre l'adresse IP du serveur dans `serveur.hote` pour chaque agent et dans `rmi.hote` pour le serveur.
 - **Seuils** : ceux du serveur décident. Si un agent a d'autres seuils, ses événements sont gardés dans l'historique mais n'ouvrent pas d'alerte.
 
-L'historique est dans `serveur/donnees`, en fichiers CSV. Pour repartir de zéro : arrêter le serveur, puis supprimer ce dossier.
+L'historique est dans `serveur/donnees`, en fichiers CSV. Ne pas les enregistrer depuis Excel : utiliser l'export CSV. Pour repartir de zéro : arrêter le serveur, puis supprimer ce dossier.
 
 ## Tester
 

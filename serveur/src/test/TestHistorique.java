@@ -7,12 +7,14 @@ import static test.OutilsTest.terminer;
 import static test.OutilsTest.verifier;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import serveur.commun.Alerte;
 import serveur.commun.Mesure;
@@ -35,6 +37,7 @@ public class TestHistorique {
         redemarrage();
         agentInactifApresRedemarrage();
         ligneIncomplete();
+        fichierMalEncode();
         terminer();
     }
 
@@ -127,6 +130,29 @@ public class TestHistorique {
         mesure("25.0", 5);
         verifier("ligne coupee ou abimee : ignoree, le reste est conserve",
                 nombreMesures("S1", null, null) == 2);
+    }
+
+    /** Comme un fichier modifié avec Excel puis enregistré sans choisir UTF-8. */
+    private static void fichierMalEncode() throws IOException {
+        dossier = ServeurDeTest.nouveauDossier();
+        demarrerServeur();
+        serveur.evenement(identification("S1", "Serre é"));
+        Path fichier = dossier.resolve("serres.csv");
+        String contenu = new String(Files.readAllBytes(fichier), StandardCharsets.UTF_8);
+        byte[] malEncode = contenu.getBytes(StandardCharsets.ISO_8859_1);
+        Files.write(fichier, malEncode);
+        String erreur = "";
+        try {
+            demarrerServeur();
+        } catch (UncheckedIOException e) {
+            erreur = e.getMessage();
+        }
+        verifier("fichier mal encode : l'erreur nomme le fichier, qui n'est pas modifie",
+                erreur.contains("serres.csv") && Arrays.equals(malEncode, Files.readAllBytes(fichier)));
+        Files.write(fichier, contenu.getBytes(StandardCharsets.UTF_8));
+        demarrerServeur();
+        verifier("fichier remis en UTF-8 : la serre est retrouvee",
+                "Serre é".equals(registre.trouver("S1").getNom()));
     }
 
     // ---------- Outils ----------
