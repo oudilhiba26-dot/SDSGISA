@@ -1,0 +1,16 @@
+AGENT DE SERRE - lancement (Java 11 ou plus recent)
+
+Windows : double-clic sur compiler.bat, puis sur demo.bat
+          (1 serveur de test + 3 agents, chacun dans sa fenetre)
+
+A la main, dans un terminal ouvert dans ce dossier :
+  javac -encoding UTF-8 -d out src/agent/*.java src/test/*.java
+  java -cp out test.ServeurTest
+  java -cp out agent.AgentSerre config/serre1.properties     (autre terminal)
+  java -cp out agent.AgentSerre config/serre2.properties     (autre terminal)
+
+Commandes dans la fenetre d'un agent :
+  scenario CANICULE | scenario NORMAL | scenario SECHERESSE | scenario GEL
+  panne temperature | reparer temperature | coupure 20 | quitter
+
+ServeurTest sert seulement a tester l'agent. Le vrai serveur central le remplacera.

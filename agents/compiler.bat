@@ -1,0 +1,5 @@
+@echo off
+if not exist out mkdir out
+javac -encoding UTF-8 -d out src\agent\*.java src\test\*.java
+if errorlevel 1 (echo Erreur de compilation) else (echo Compilation reussie)
+pause
