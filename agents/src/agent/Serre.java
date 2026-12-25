@@ -10,6 +10,8 @@ import java.util.concurrent.LinkedBlockingQueue;
  * l'identité de la serre, ses 3 capteurs, la file des événements et l'état du réseau.
  */
 public class Serre {
+    private final ConfigAgent config;
+
     final String id;
     final String nom;
     final String site;
@@ -26,6 +28,7 @@ public class Serre {
     private volatile long finCoupure = 0;
 
     public Serre(ConfigAgent config) {
+        this.config = config;
         id = config.texte("serre.id");
         nom = config.texte("serre.nom");
         site = config.texte("serre.site");
@@ -74,27 +77,35 @@ public class Serre {
     // ---------- Scénarios ----------
 
     public void appliquerScenario(String scenario) {
+        String nomScenario = scenario.toUpperCase();
+
+        // 1. Vérifier que le scénario existe
+        boolean existe = nomScenario.equals("NORMAL");
         for (Capteur c : capteurs()) {
-            c.revenirCibleNormale();
+            if (!lireCible(nomScenario, c).isEmpty()) {
+                existe = true;
+            }
         }
-        switch (scenario.toUpperCase()) {
-            case "NORMAL":
-                break;
-            case "CANICULE":
-                temperature.changerCible(42);
-                humiditeAir.changerCible(30);
-                break;
-            case "SECHERESSE":
-                humiditeSol.changerCible(12);
-                break;
-            case "GEL":
-                temperature.changerCible(1);
-                break;
-            default:
-                System.out.println("Scenario inconnu : " + scenario + " (NORMAL, CANICULE, SECHERESSE, GEL)");
-                return;
+        if (!existe) {
+            System.out.println("Scenario inconnu : " + scenario);
+            return;
         }
-        System.out.println("[SCENARIO] " + scenario.toUpperCase());
+
+        // 2. Donner sa cible à chaque capteur
+        for (Capteur c : capteurs()) {
+            String cible = lireCible(nomScenario, c);
+            if (cible.isEmpty()) {
+                c.revenirCibleNormale();
+            } else {
+                c.changerCible(Double.parseDouble(cible));
+            }
+        }
+        System.out.println("[SCENARIO] " + nomScenario);
+    }
+
+    /** Exemple : cherche scenario.CANICULE.temperature dans les réglages. */
+    private String lireCible(String nomScenario, Capteur c) {
+        return config.texte("scenario." + nomScenario + "." + c.getNom(), "");
     }
 
     // ---------- Coupure réseau simulée ----------
