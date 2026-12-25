@@ -1,5 +1,11 @@
 package test;
 
+import static test.OutilsTest.date;
+import static test.OutilsTest.evenement;
+import static test.OutilsTest.identification;
+import static test.OutilsTest.terminer;
+import static test.OutilsTest.verifier;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,7 +26,6 @@ import serveur.SurveillantAgents;
 
 /** Teste l'enregistrement dans les fichiers et la relecture après un redémarrage du serveur. */
 public class TestHistorique {
-    private static int echecs = 0;
     private static Path dossier;
     private static Historique historique;
     private static GestionnaireAlertes alertes;
@@ -32,8 +37,7 @@ public class TestHistorique {
         redemarrage();
         agentInactifApresRedemarrage();
         ligneIncomplete();
-        System.out.println(echecs == 0 ? "TOUS LES TESTS SONT REUSSIS" : echecs + " VERIFICATION(S) EN ECHEC");
-        System.exit(echecs == 0 ? 0 : 1);
+        terminer();
     }
 
     private static void textesSpeciaux() throws IOException {
@@ -72,16 +76,14 @@ public class TestHistorique {
     private static void redemarrage() throws IOException {
         dossier = Files.createTempDirectory("test-historique");
         demarrerServeur();
-        registre.traiterEvenement(new Message("{\"type\":\"IDENTIFICATION\",\"serreId\":\"S1\","
-                + "\"nom\":\"Serre; A\",\"site\":\"Agadir\",\"surface\":500.0," + date(0)));
+        registre.traiterEvenement(new Message(identification("S1", "Serre; A")));
         mesure("24.0", 0);
         mesure("36.0", 5);
         mesure("30.0", 10);
         mesure("37.0", 15);
         mesure("null", 20);
-        String evenement = "{\"type\":\"DEPASSEMENT_SEUIL\",\"serreId\":\"S1\",\"capteur\":\"temperature\","
-                + "\"valeur\":36.0,\"message\":\"Valeur hors des seuils\"," + date(5);
-        registre.traiterEvenement(new Message(evenement));
+        String depassement = evenement("S1", "DEPASSEMENT_SEUIL", "36.0", 5);
+        registre.traiterEvenement(new Message(depassement));
         List<Alerte> avant = alertes.lister();
 
         demarrerServeur(); // sans fermer proprement : comme un arrêt brutal
@@ -90,14 +92,14 @@ public class TestHistorique {
                 && registre.trouver("S1").toString().contains("(panne)"));
         verifier("alertes retrouvees a l'identique", avant.size() == 3 && avant.toString().equals(alertes.lister().toString()));
         verifier("evenement renvoye apres le redemarrage : doublon reconnu",
-                !registre.traiterEvenement(new Message(evenement)));
+                !registre.traiterEvenement(new Message(depassement)));
         mesure("24.0", 25);
         mesure("36.0", 30);
         List<Alerte> apres = alertes.lister();
         verifier("les alertes ouvertes sont fermees, la numerotation continue", apres.size() == 4
                 && !apres.get(1).estOuverte() && !apres.get(2).estOuverte() && apres.get(3).getNumero() == 4);
         verifier("recherche par serre et par periode",
-                historique.chercherMesures("S1", seconde(5), seconde(15)).size() == 3
+                historique.chercherMesures("S1", date(5), date(15)).size() == 3
                         && historique.chercherMesures("S2", LocalDateTime.MIN, LocalDateTime.MAX).isEmpty());
     }
 
@@ -153,22 +155,6 @@ public class TestHistorique {
     }
 
     private static void mesure(String temperature, int seconde) {
-        registre.traiterMesure(new Message("{\"serreId\":\"S1\",\"temperature\":" + temperature
-                + ",\"humiditeAir\":60.0,\"humiditeSol\":50.0," + date(seconde)));
-    }
-
-    private static String date(int seconde) {
-        return String.format("\"timestamp\":\"2026-12-25T10:30:%02d\"}", seconde);
-    }
-
-    private static LocalDateTime seconde(int seconde) {
-        return LocalDateTime.of(2026, 12, 25, 10, 30, seconde);
-    }
-
-    private static void verifier(String description, boolean reussi) {
-        System.out.println((reussi ? "  [REUSSI] " : "  [ECHEC]  ") + description);
-        if (!reussi) {
-            echecs++;
-        }
+        registre.traiterMesure(new Message(OutilsTest.mesure("S1", temperature, seconde)));
     }
 }

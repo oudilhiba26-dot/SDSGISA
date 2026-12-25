@@ -2,14 +2,11 @@ package serveur;
 
 import java.io.IOException;
 import java.nio.file.Paths;
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Scanner;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/** Point d'entrée : lit la configuration, démarre les récepteurs, écoute le clavier. */
+/** Point d'entrée : lit la configuration, démarre les threads, puis les arrête proprement. */
 public class ServeurCentral {
 
     public static void main(String[] args) {
@@ -31,8 +28,7 @@ public class ServeurCentral {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (IOException e) {
-            System.out.println("Demarrage impossible : " + e.getMessage()
-                    + ". Un autre serveur (ServeurTest ?) utilise peut-etre deja ces ports.");
+            System.out.println("Demarrage impossible : " + e.getMessage());
         }
     }
 
@@ -48,13 +44,18 @@ public class ServeurCentral {
         Historique historique = new Historique(Paths.get(config.texte("historique.dossier")));
         GestionnaireAlertes alertes = new GestionnaireAlertes(config.seuils(), historique);
         RegistreSerres registre = new RegistreSerres(alertes, historique);
-        RecepteurUDP udp = new RecepteurUDP(portUdp, registre);
+        RecepteurUDP udp;
+        try {
+            udp = new RecepteurUDP(portUdp, registre);
+        } catch (IOException e) {
+            throw portIndisponible("UDP " + portUdp, e);
+        }
         RecepteurTCP tcp;
         try {
             tcp = new RecepteurTCP(portTcp, nombreThreads, delaiLectureMs, registre);
         } catch (IOException e) {
             udp.arreter();
-            throw e;
+            throw portIndisponible("TCP " + portTcp, e);
         }
 
         // Les ports sont à nous : aucun autre serveur n'utilise ces fichiers. On relit l'historique
@@ -66,7 +67,7 @@ public class ServeurCentral {
         } catch (IOException e) {
             udp.arreter();
             tcp.arreter();
-            throw new IllegalArgumentException("historique illisible : " + e);
+            throw new IOException("historique illisible : " + e, e);
         }
         System.out.println("Historique relu : " + registre.lister().size() + " serre(s), "
                 + alertes.lister().size() + " alerte(s)");
@@ -79,10 +80,9 @@ public class ServeurCentral {
         ScheduledExecutorService minuterie = Executors.newSingleThreadScheduledExecutor();
         minuterie.scheduleAtFixedRate(new SurveillantAgents(registre, alertes, delaiInactiviteMs),
                 verificationMs, verificationMs, TimeUnit.MILLISECONDS);
-        System.out.println("Serveur central demarre : UDP " + portUdp + ", TCP " + portTcp
-                + ". Commandes : serres, alertes, historique SERRE_01, quitter");
+        System.out.println("Serveur central demarre : UDP " + portUdp + ", TCP " + portTcp);
 
-        if (ecouterClavier(registre, alertes, historique)) {
+        if (new Console(registre, alertes, historique).ecouter()) {
             minuterie.shutdown();
             udp.arreter();
             tcp.arreter();
@@ -95,57 +95,8 @@ public class ServeurCentral {
         }
     }
 
-    /** Renvoie true si l'utilisateur a tapé quitter, false si le clavier n'est pas disponible. */
-    private static boolean ecouterClavier(RegistreSerres registre, GestionnaireAlertes alertes,
-                                          Historique historique) {
-        Scanner clavier = new Scanner(System.in);
-        while (clavier.hasNextLine()) {
-            String[] mots = clavier.nextLine().trim().split("\\s+");
-            switch (mots[0].toLowerCase()) {
-                case "":
-                    break;
-                case "serres":
-                    afficherSerres(registre.lister(), alertes);
-                    break;
-                case "alertes":
-                    afficherAlertes(alertes.lister());
-                    break;
-                case "historique":
-                    afficherHistorique(historique, mots.length > 1 ? mots[1] : "");
-                    break;
-                case "quitter":
-                    return true;
-                default:
-                    System.out.println("Commandes : serres, alertes, historique SERRE_01, quitter");
-            }
-        }
-        return false;
-    }
-
-    private static void afficherSerres(List<EtatSerre> serres, GestionnaireAlertes alertes) {
-        System.out.println("--- " + serres.size() + " serre(s) connue(s) ---");
-        for (EtatSerre serre : serres) {
-            System.out.println(alertes.statut(serre.getId()) + " " + serre);
-        }
-    }
-
-    /** Affiche les 10 dernières mesures d'une serre. */
-    private static void afficherHistorique(Historique historique, String serreId) {
-        try {
-            List<Mesure> mesures = historique.chercherMesures(serreId, LocalDateTime.MIN, LocalDateTime.MAX);
-            System.out.println("--- " + mesures.size() + " mesure(s) pour " + serreId + ", les 10 dernieres ---");
-            for (Mesure m : mesures.subList(Math.max(0, mesures.size() - 10), mesures.size())) {
-                System.out.println(m);
-            }
-        } catch (IOException e) {
-            System.out.println("Historique illisible : " + e.getMessage());
-        }
-    }
-
-    private static void afficherAlertes(List<Alerte> alertes) {
-        System.out.println("--- " + alertes.size() + " alerte(s) ---");
-        for (Alerte alerte : alertes) {
-            System.out.println(alerte);
-        }
+    private static IOException portIndisponible(String port, IOException cause) {
+        return new IOException("port " + port + " indisponible (" + cause.getMessage()
+                + "). Un autre serveur (ServeurTest ?) l'utilise peut-etre deja.", cause);
     }
 }

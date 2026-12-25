@@ -6,7 +6,9 @@ import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -55,8 +57,12 @@ public class Historique {
     }
 
     public void enregistrerMesure(Mesure m) {
-        mesures.ecrire(texte(m.getReception()), texte(m.getDate()), m.getSerreId(),
-                m.getTemperature(), m.getHumiditeAir(), m.getHumiditeSol());
+        List<Object> champs = new ArrayList<>(
+                Arrays.asList(texte(m.getReception()), texte(m.getDate()), m.getSerreId()));
+        for (String capteur : Seuils.CAPTEURS) {
+            champs.add(m.valeur(capteur));
+        }
+        mesures.ecrire(champs.toArray());
     }
 
     public void enregistrerEvenement(LocalDateTime reception, Evenement e) {
@@ -78,8 +84,13 @@ public class Historique {
     }
 
     public void relireMesures(Consumer<Mesure> action) throws IOException {
-        mesures.parcourir(c -> action.accept(new Mesure(LocalDateTime.parse(c[0]), LocalDateTime.parse(c[1]), c[2],
-                nombre(c[3]), nombre(c[4]), nombre(c[5]))));
+        mesures.parcourir(c -> {
+            Map<String, Double> valeurs = new HashMap<>();
+            for (int i = 0; i < Seuils.CAPTEURS.size(); i++) {
+                valeurs.put(Seuils.CAPTEURS.get(i), nombre(c[3 + i])); // après reception, date et serreId
+            }
+            action.accept(new Mesure(LocalDateTime.parse(c[0]), LocalDateTime.parse(c[1]), c[2], valeurs));
+        });
     }
 
     public void relireEvenements(Consumer<Evenement> action) throws IOException {

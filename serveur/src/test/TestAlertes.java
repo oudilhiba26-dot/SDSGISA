@@ -1,5 +1,8 @@
 package test;
 
+import static test.OutilsTest.terminer;
+import static test.OutilsTest.verifier;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
@@ -16,7 +19,6 @@ import serveur.SurveillantAgents;
 
 /** Teste les seuils, les alertes et la détection des agents inactifs, sans réseau. */
 public class TestAlertes {
-    private static int echecs = 0;
     private static GestionnaireAlertes alertes;
     private static RegistreSerres registre;
 
@@ -25,10 +27,10 @@ public class TestAlertes {
         depassementEtRetour();
         capteurEnPanne();
         evenementsEnRetard();
+        seuilsDifferentsDeLAgent();
         agentInactif();
         udpEtTcpEnMemeTemps();
-        System.out.println(echecs == 0 ? "TOUS LES TESTS SONT REUSSIS" : echecs + " VERIFICATION(S) EN ECHEC");
-        System.exit(echecs == 0 ? 0 : 1);
+        terminer();
     }
 
     private static void seuilsConfigurables() throws IOException {
@@ -79,6 +81,16 @@ public class TestAlertes {
         evenement("S1", "RETOUR_NORMAL", "33.9", 55);
         evenement("S1", "DEPASSEMENT_SEUIL", "35.4", 50);
         verifier("un evenement recu deux fois ne rouvre pas l'alerte", ouvertes("S1") == 0);
+    }
+
+    private static void seuilsDifferentsDeLAgent() throws IOException {
+        recommencer();
+        evenement("S1", "DEPASSEMENT_SEUIL", "26.0", 0);
+        verifier("26.0 est normal pour le serveur : pas de fausse alerte", alertes.lister().isEmpty());
+        evenement("S1", "DEPASSEMENT_SEUIL", "500.0", 1);
+        verifier("un evenement avec une valeur impossible n'ouvre pas d'alerte", alertes.lister().isEmpty());
+        evenement("S1", "DEPASSEMENT_SEUIL", "36.0", 2);
+        verifier("36.0 depasse vraiment : l'evenement TCP seul ouvre l'alerte", ouvertes("S1") == 1);
     }
 
     private static void agentInactif() throws Exception {
@@ -155,17 +167,11 @@ public class TestAlertes {
     }
 
     private static void mesure(String id, String temperature, int seconde) {
-        registre.traiterMesure(new Message("{\"serreId\":\"" + id + "\",\"temperature\":" + temperature
-                + ",\"humiditeAir\":60.0,\"humiditeSol\":50.0," + date(seconde)));
+        registre.traiterMesure(new Message(OutilsTest.mesure(id, temperature, seconde)));
     }
 
     private static void evenement(String id, String type, String valeur, int seconde) {
-        registre.traiterEvenement(new Message("{\"type\":\"" + type + "\",\"serreId\":\"" + id
-                + "\",\"capteur\":\"temperature\",\"valeur\":" + valeur + ",\"message\":\"test\"," + date(seconde)));
-    }
-
-    private static String date(int seconde) {
-        return String.format("\"timestamp\":\"2026-12-25T10:30:%02d\"}", seconde);
+        registre.traiterEvenement(new Message(OutilsTest.evenement(id, type, valeur, seconde)));
     }
 
     private static long ouvertes(String serreId) {
@@ -178,13 +184,6 @@ public class TestAlertes {
             depart.await();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        }
-    }
-
-    private static void verifier(String description, boolean reussi) {
-        System.out.println((reussi ? "  [REUSSI] " : "  [ECHEC]  ") + description);
-        if (!reussi) {
-            echecs++;
         }
     }
 }

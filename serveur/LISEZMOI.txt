@@ -1,30 +1,34 @@
-SERVEUR CENTRAL - lancement (JDK 11 ou plus recent, aucune bibliotheque)
+SERVEUR CENTRAL (JDK 11 ou plus recent, aucune bibliotheque)
 
-Etape 1 : reception UDP, reception TCP et etat des serres.
-Etape 2 : seuils configurables, alertes et detection des agents inactifs.
-Etape 3 : historique dans des fichiers CSV, relu au demarrage.
+Il recoit les mesures des agents par UDP et leurs evenements par TCP, garde l'etat
+de chaque serre, ouvre et ferme les alertes, repere les agents inactifs et conserve
+l'historique dans des fichiers CSV, relus au demarrage.
 
+LANCEMENT
 Windows : double-clic sur compiler.bat, puis sur lancer.bat
 
 A la main, dans un terminal ouvert dans ce dossier :
   javac --release 11 -encoding UTF-8 -d out src/serveur/*.java src/test/*.java
   java -cp out serveur.ServeurCentral config/serveur.properties
 
-Commandes dans la fenetre du serveur :
-  serres    affiche les serres connues et leurs dernieres mesures
-  alertes   affiche les alertes ouvertes et fermees
-  historique SERRE_01   affiche les 10 dernieres mesures de cette serre
-  quitter   arrete le serveur
-
 Ensuite, lancer les agents dans d'autres fenetres. Il faut fermer ServeurTest avant :
 deux programmes ne peuvent pas ecouter sur les memes ports.
 
-Tests automatiques :
+COMMANDES dans la fenetre du serveur
+  serres                affiche les serres connues et leurs dernieres mesures
+  alertes               affiche les alertes ouvertes et fermees
+  historique SERRE_01   affiche les 10 dernieres mesures de cette serre
+  quitter               arrete le serveur
+
+CONFIGURATION : config/serveur.properties (ports, seuils, delai d'inactivite)
+Les seuils du serveur font foi. Si un agent a d'autres seuils, ses evenements sont
+gardes dans l'historique mais n'ouvrent pas d'alerte.
+Une mesure impossible est ignoree (humidite hors de 0 a 100 %, temperature hors de -50 a 80).
+
+HISTORIQUE : dossier donnees/ (mesures, evenements, alertes, serres)
+Pour repartir de zero : arreter le serveur, puis supprimer ce dossier.
+
+TESTS AUTOMATIQUES
   java -cp out test.TestReception
   java -cp out test.TestAlertes
   java -cp out test.TestHistorique
-
-L'historique est dans le dossier donnees/ (mesures, evenements, alertes, serres).
-Pour repartir de zero : arreter le serveur, puis supprimer ce dossier.
-
-Les seuils et le delai d'inactivite se reglent dans config/serveur.properties.

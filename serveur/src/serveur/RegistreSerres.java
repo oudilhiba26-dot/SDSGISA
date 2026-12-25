@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -26,7 +28,7 @@ public class RegistreSerres {
         historique.relireSerres(c -> trouverOuCreer(c[0]).identifier(c[1], c[2], Double.parseDouble(c[3])));
         historique.relireMesures(m -> {
             EtatSerre serre = trouverOuCreer(m.getSerreId());
-            serre.recevoirMesures(m.getTemperature(), m.getHumiditeAir(), m.getHumiditeSol());
+            serre.recevoirMesure(m);
             serre.restaurerDernierMessage(m.getReception());
         });
         // Les agents peuvent renvoyer un événement déjà enregistré avant l'arrêt
@@ -36,18 +38,19 @@ public class RegistreSerres {
     /** Traite une mesure reçue par UDP. */
     public void traiterMesure(Message message) {
         // On lit et on vérifie tous les champs AVANT de modifier l'état
+        Map<String, Double> valeurs = new HashMap<>();
+        for (String capteur : Seuils.CAPTEURS) {
+            valeurs.put(capteur, message.nombreOuNull(capteur));
+        }
         Mesure m = new Mesure(LocalDateTime.now(), message.date("timestamp"), message.serreId(),
-                message.nombreOuNull("temperature"), message.nombreOuNull("humiditeAir"),
-                message.nombreOuNull("humiditeSol"));
+                valeurs);
 
         EtatSerre serre = trouverOuCreer(m.getSerreId());
         serre.noterMessageRecu(m.getReception());
-        serre.recevoirMesures(m.getTemperature(), m.getHumiditeAir(), m.getHumiditeSol());
+        serre.recevoirMesure(m);
         historique.enregistrerMesure(m);
 
-        alertes.verifierMesure(m.getSerreId(), "temperature", m.getTemperature(), m.getDate());
-        alertes.verifierMesure(m.getSerreId(), "humiditeAir", m.getHumiditeAir(), m.getDate());
-        alertes.verifierMesure(m.getSerreId(), "humiditeSol", m.getHumiditeSol(), m.getDate());
+        alertes.verifierMesure(m);
     }
 
     /** Traite un événement reçu par TCP. Renvoie false si c'est un doublon, qui est alors ignoré. */

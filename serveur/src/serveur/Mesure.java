@@ -1,26 +1,44 @@
 package serveur;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /** Les mesures d'une serre à un instant donné. Une valeur est null si le capteur était en panne. */
 public class Mesure {
+    private static final double TEMPERATURE_MIN = -50;
+    private static final double TEMPERATURE_MAX = 80;
+
     private final LocalDateTime reception;
     private final LocalDateTime date;
     private final String serreId;
-    private final Double temperature;
-    private final Double humiditeAir;
-    private final Double humiditeSol;
+    /** Une valeur par capteur, dans l'ordre de Seuils.CAPTEURS. */
+    private final Map<String, Double> valeurs = new LinkedHashMap<>();
 
-    /** reception : heure du serveur ; date : heure écrite par l'agent. */
-    public Mesure(LocalDateTime reception, LocalDateTime date, String serreId,
-                  Double temperature, Double humiditeAir, Double humiditeSol) {
+    /**
+     * reception : heure du serveur ; date : heure écrite par l'agent.
+     * Lance IllegalArgumentException si une valeur est physiquement impossible.
+     */
+    public Mesure(LocalDateTime reception, LocalDateTime date, String serreId, Map<String, Double> valeurs) {
         this.reception = reception;
         this.date = date;
         this.serreId = serreId;
-        this.temperature = temperature;
-        this.humiditeAir = humiditeAir;
-        this.humiditeSol = humiditeSol;
+        for (String capteur : Seuils.CAPTEURS) {
+            Double valeur = valeurs.get(capteur);
+            if (valeur != null && !estPossible(capteur, valeur)) {
+                throw new IllegalArgumentException("valeur impossible pour " + capteur + " : " + valeur);
+            }
+            this.valeurs.put(capteur, valeur);
+        }
+    }
+
+    /** Une humidité est un pourcentage ; la température doit rester dans une plage réaliste. */
+    public static boolean estPossible(String capteur, double valeur) {
+        if (capteur.equals("temperature")) {
+            return valeur >= TEMPERATURE_MIN && valeur <= TEMPERATURE_MAX;
+        }
+        return valeur >= 0 && valeur <= 100;
     }
 
     public LocalDateTime getReception() {
@@ -35,25 +53,16 @@ public class Mesure {
         return serreId;
     }
 
-    public Double getTemperature() {
-        return temperature;
-    }
-
-    public Double getHumiditeAir() {
-        return humiditeAir;
-    }
-
-    public Double getHumiditeSol() {
-        return humiditeSol;
+    /** Valeur d'un capteur, ou null s'il était en panne. */
+    public Double valeur(String capteur) {
+        return valeurs.get(capteur);
     }
 
     @Override
     public String toString() {
-        return date + " " + serreId + " temperature=" + texte(temperature)
-                + " humiditeAir=" + texte(humiditeAir) + " humiditeSol=" + texte(humiditeSol);
-    }
-
-    private static String texte(Double valeur) {
-        return valeur == null ? "panne" : String.format(Locale.US, "%.1f", valeur);
+        StringBuilder texte = new StringBuilder(date + " " + serreId);
+        valeurs.forEach((capteur, valeur) -> texte.append(' ').append(capteur).append('=')
+                .append(valeur == null ? "panne" : String.format(Locale.US, "%.1f", valeur)));
+        return texte.toString();
     }
 }

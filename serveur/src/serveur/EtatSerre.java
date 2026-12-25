@@ -1,7 +1,6 @@
 package serveur;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -14,7 +13,6 @@ import java.util.Map;
 public class EtatSerre {
     /** Nombre d'événements récents gardés en mémoire pour reconnaître un doublon. */
     private static final int MAX_EVENEMENTS_RECENTS = 200;
-    private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final String id;
     private String nom;
@@ -22,9 +20,8 @@ public class EtatSerre {
     private double surface;
     private boolean identifiee = false;
 
-    private final Capteur temperature = new Capteur();
-    private final Capteur humiditeAir = new Capteur();
-    private final Capteur humiditeSol = new Capteur();
+    /** Un capteur par nom, dans l'ordre d'affichage. */
+    private final Map<String, Capteur> capteurs = new LinkedHashMap<>();
 
     /** Heure du SERVEUR à la réception, et non l'heure écrite par l'agent. */
     private LocalDateTime dernierMessage;
@@ -62,6 +59,9 @@ public class EtatSerre {
 
     public EtatSerre(String id) {
         this.id = id;
+        for (String nomCapteur : Seuils.CAPTEURS) {
+            capteurs.put(nomCapteur, new Capteur());
+        }
     }
 
     /** Renvoie true si l'identité est nouvelle ou a changé. */
@@ -76,10 +76,8 @@ public class EtatSerre {
         return true;
     }
 
-    public synchronized void recevoirMesures(Double temperature, Double humiditeAir, Double humiditeSol) {
-        this.temperature.recevoir(temperature);
-        this.humiditeAir.recevoir(humiditeAir);
-        this.humiditeSol.recevoir(humiditeSol);
+    public synchronized void recevoirMesure(Mesure mesure) {
+        capteurs.forEach((nomCapteur, capteur) -> capteur.recevoir(mesure.valeur(nomCapteur)));
     }
 
     /** L'agent vient de donner signe de vie. */
@@ -128,9 +126,7 @@ public class EtatSerre {
     /** Dernières valeurs connues, dans l'ordre d'affichage. Une valeur est null si rien n'a été reçu. */
     public synchronized Map<String, Double> dernieresValeurs() {
         Map<String, Double> valeurs = new LinkedHashMap<>();
-        valeurs.put("temperature", temperature.derniereValeur);
-        valeurs.put("humiditeAir", humiditeAir.derniereValeur);
-        valeurs.put("humiditeSol", humiditeSol.derniereValeur);
+        capteurs.forEach((nomCapteur, capteur) -> valeurs.put(nomCapteur, capteur.derniereValeur));
         return Collections.unmodifiableMap(valeurs);
     }
 
@@ -139,8 +135,9 @@ public class EtatSerre {
         String identite = identifiee
                 ? nom + ", " + site + String.format(Locale.US, ", %.0f m2", surface)
                 : "pas encore identifiee";
-        String heure = dernierMessage == null ? "jamais" : dernierMessage.format(HEURE);
-        return id + " [" + identite + "] temperature=" + temperature + " humiditeAir=" + humiditeAir
-                + " humiditeSol=" + humiditeSol + " | dernier message : " + heure;
+        String heure = dernierMessage == null ? "jamais" : Heure.afficher(dernierMessage);
+        StringBuilder texte = new StringBuilder(id + " [" + identite + "]");
+        capteurs.forEach((nomCapteur, capteur) -> texte.append(' ').append(nomCapteur).append('=').append(capteur));
+        return texte + " | dernier message : " + heure;
     }
 }
