@@ -1,15 +1,12 @@
 package serveur;
 
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 /**
  * Une alerte sur une serre. Elle est ouverte tant que fin vaut null.
  * L'objet ne change jamais : fermer une alerte crée une copie avec une date de fin.
  */
 public class Alerte {
-    private static final DateTimeFormatter HEURE = DateTimeFormatter.ofPattern("HH:mm:ss");
-
     private final int numero;
     private final String serreId;
     private final TypeAlerte type;
@@ -73,7 +70,7 @@ public class Alerte {
     @Override
     public String toString() {
         return "n" + numero + " " + serreId + " " + type + (capteur == null ? "" : " " + capteur)
-                + " : " + message + " | debut " + debut.format(HEURE)
-                + (fin == null ? ", en cours" : ", fin " + fin.format(HEURE));
+                + " : " + message + " | debut " + Heure.afficher(debut)
+                + (fin == null ? ", en cours" : ", fin " + Heure.afficher(fin));
     }
 }

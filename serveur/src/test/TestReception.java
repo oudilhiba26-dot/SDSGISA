@@ -1,5 +1,11 @@
 package test;
 
+import static test.OutilsTest.evenement;
+import static test.OutilsTest.identification;
+import static test.OutilsTest.mesure;
+import static test.OutilsTest.terminer;
+import static test.OutilsTest.verifier;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -27,12 +33,9 @@ import serveur.RegistreSerres;
 
 /** Teste la réception avec de vrais sockets, sur des ports libres choisis par le système (port 0). */
 public class TestReception {
-    private static final String DATE = "\"timestamp\":\"2026-12-25T10:30:00\"}";
-
     private static RegistreSerres registre;
     private static RecepteurUDP udp;
     private static RecepteurTCP tcp;
-    private static int echecs = 0;
 
     public static void main(String[] args) throws Exception {
         Historique historique = new Historique(Files.createTempDirectory("test-reception"));
@@ -54,12 +57,11 @@ public class TestReception {
             udp.arreter();
             tcp.arreter();
         }
-        System.out.println(echecs == 0 ? "TOUS LES TESTS SONT REUSSIS" : echecs + " VERIFICATION(S) EN ECHEC");
-        System.exit(echecs == 0 ? 0 : 1);
+        terminer();
     }
 
     private static void mesureAvantIdentification() throws Exception {
-        envoyerUdp(mesure("S1", "31.5", "42.0", "28.0"));
+        envoyerUdp(mesure("S1", "31.5", "42.0", "28.0", 0));
         verifier("mesure UDP recue, fiche provisoire creee",
                 attendre(() -> registre.trouver("S1") != null && valeur("S1", "temperature") != null)
                         && valeur("S1", "temperature") == 31.5 && !registre.trouver("S1").estIdentifiee());
@@ -70,7 +72,7 @@ public class TestReception {
     }
 
     private static void capteurEnPanne() throws Exception {
-        envoyerUdp(mesure("S1", "null", "43.0", "28.0"));
+        envoyerUdp(mesure("S1", "null", "43.0", "28.0", 0));
         verifier("valeur null acceptee, derniere valeur connue conservee",
                 attendre(() -> valeur("S1", "humiditeAir") == 43.0) && valeur("S1", "temperature") == 31.5
                         && registre.trouver("S1").toString().contains("31.5 (panne)"));
@@ -79,18 +81,20 @@ public class TestReception {
     private static void messagesInvalides() throws Exception {
         envoyerUdp("n'importe quoi");
         envoyerUdp("{\"serreId\":\"S_INVALIDE\",\"temperature\":31.5}");
-        envoyerUdp(mesure("S1", "20.0", "50.0", "50.0"));
+        envoyerUdp(mesure("S_INVALIDE", "1e999", "50.0", "50.0", 0));
+        envoyerUdp(mesure("S_INVALIDE", "24.0", "500", "50.0", 0));
+        envoyerUdp(mesure("S_INVALIDE", "24.0", "50.0", "-20", 0));
+        envoyerUdp(mesure("S1", "20.0", "50.0", "50.0", 0));
         verifier("le thread UDP continue apres un message invalide",
                 attendre(() -> valeur("S1", "temperature") == 20.0));
         verifier("TCP refuse un type inconnu",
-                envoyerTcp("{\"type\":\"AUTRE\",\"serreId\":\"S_INVALIDE\"," + DATE).startsWith("ERREUR"));
+                envoyerTcp(evenement("S_INVALIDE", "AUTRE", "20.0", 0)).startsWith("ERREUR"));
         verifier("TCP refuse un JSON incomplet", envoyerTcp("{\"type\":").startsWith("ERREUR"));
-        verifier("un message invalide ne cree pas de serre", registre.trouver("S_INVALIDE") == null);
+        verifier("message invalide ou valeur impossible : aucune serre creee", registre.trouver("S_INVALIDE") == null);
     }
 
     private static void doublon() throws Exception {
-        String json = "{\"type\":\"DEPASSEMENT_SEUIL\",\"serreId\":\"S1\",\"capteur\":\"temperature\","
-                + "\"valeur\":35.4,\"message\":\"Valeur hors des seuils\"," + DATE;
+        String json = evenement("S1", "DEPASSEMENT_SEUIL", "35.4", 0);
         verifier("evenement et doublon recoivent OK",
                 "OK".equals(envoyerTcp(json)) && "OK".equals(envoyerTcp(json)));
         verifier("le doublon est reconnu", !registre.traiterEvenement(new Message(json)));
@@ -128,16 +132,6 @@ public class TestReception {
 
     // ---------- Outils ----------
 
-    private static String mesure(String id, String temperature, String air, String sol) {
-        return "{\"serreId\":\"" + id + "\",\"temperature\":" + temperature + ",\"humiditeAir\":" + air
-                + ",\"humiditeSol\":" + sol + "," + DATE;
-    }
-
-    private static String identification(String id, String nom) {
-        return "{\"type\":\"IDENTIFICATION\",\"serreId\":\"" + id + "\",\"nom\":\"" + nom
-                + "\",\"site\":\"Agadir\",\"surface\":500.0," + DATE;
-    }
-
     private static Double valeur(String id, String capteur) {
         return registre.trouver(id).dernieresValeurs().get(capteur);
     }
@@ -164,12 +158,5 @@ public class TestReception {
             Thread.sleep(20);
         }
         return condition.getAsBoolean();
-    }
-
-    private static void verifier(String description, boolean reussi) {
-        System.out.println((reussi ? "  [REUSSI] " : "  [ECHEC]  ") + description);
-        if (!reussi) {
-            echecs++;
-        }
     }
 }

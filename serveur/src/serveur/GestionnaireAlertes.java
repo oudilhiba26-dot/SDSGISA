@@ -42,8 +42,15 @@ public class GestionnaireAlertes {
         }
     }
 
-    /** Vérifie une mesure reçue par UDP. valeur est null si le capteur est en panne. */
-    public synchronized void verifierMesure(String serreId, String capteur, Double valeur, LocalDateTime date) {
+    /** Vérifie les trois capteurs d'une mesure reçue par UDP. */
+    public synchronized void verifierMesure(Mesure m) {
+        for (String capteur : Seuils.CAPTEURS) {
+            verifierValeur(m.getSerreId(), capteur, m.valeur(capteur), m.getDate());
+        }
+    }
+
+    /** valeur est null si le capteur est en panne. */
+    private void verifierValeur(String serreId, String capteur, Double valeur, LocalDateTime date) {
         if (valeur == null) {
             ouvrir(serreId, TypeAlerte.CAPTEUR_DEFAILLANT, capteur, "le capteur ne repond plus", date);
             return; // sans valeur, on ne sait rien des seuils : une alerte de seuil reste ouverte
@@ -63,7 +70,9 @@ public class GestionnaireAlertes {
         LocalDateTime date = e.getDate();
         switch (e.getType()) {
             case DEPASSEMENT_SEUIL:
-                ouvrir(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, decrire(serreId, capteur, e.getValeur()), date);
+                if (depasseVraiment(serreId, capteur, e.getValeur())) {
+                    ouvrir(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, decrire(serreId, capteur, e.getValeur()), date);
+                }
                 break;
             case RETOUR_NORMAL:
                 fermerSiPlusRecent(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, date);
@@ -77,6 +86,14 @@ public class GestionnaireAlertes {
             default:
                 break; // IDENTIFICATION et EVENEMENT_CONFIGURE ne sont pas des alertes
         }
+    }
+
+    /**
+     * Les seuils du serveur font foi : si l'agent a d'autres seuils, son événement reste
+     * dans l'historique mais n'ouvre pas de fausse alerte.
+     */
+    private boolean depasseVraiment(String serreId, String capteur, Double valeur) {
+        return valeur != null && Mesure.estPossible(capteur, valeur) && seuils.estHorsSeuils(serreId, capteur, valeur);
     }
 
     /** Appelée régulièrement par SurveillantAgents, avec l'heure du serveur. */
@@ -128,9 +145,8 @@ public class GestionnaireAlertes {
         return type + "/" + capteur + "/" + serreId;
     }
 
-    private String decrire(String serreId, String capteur, Double valeur) {
-        return String.format(Locale.US, "valeur %s, seuils %.1f a %.1f",
-                valeur == null ? "inconnue" : String.format(Locale.US, "%.1f", valeur),
+    private String decrire(String serreId, String capteur, double valeur) {
+        return String.format(Locale.US, "valeur %.1f, seuils %.1f a %.1f", valeur,
                 seuils.min(serreId, capteur), seuils.max(serreId, capteur));
     }
 

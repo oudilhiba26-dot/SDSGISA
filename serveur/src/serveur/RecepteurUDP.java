@@ -41,6 +41,9 @@ public class RecepteurUDP implements Runnable {
             System.out.println("[UDP] " + texte);
         } catch (IllegalArgumentException e) {
             System.out.println("[UDP] message ignore (" + e.getMessage() + ")");
+        } catch (RuntimeException e) {
+            // Une erreur imprévue ne doit pas arrêter la réception de toutes les serres
+            System.out.println("[UDP] erreur imprevue : " + e);
         }
     }
 
