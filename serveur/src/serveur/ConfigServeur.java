@@ -34,4 +34,8 @@ public class ConfigServeur {
         }
         return valeur;
     }
+
+    public Seuils seuils() {
+        return new Seuils(props);
+    }
 }

@@ -15,7 +15,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.BooleanSupplier;
+import serveur.ConfigServeur;
 import serveur.EtatSerre;
+import serveur.GestionnaireAlertes;
 import serveur.RecepteurTCP;
 import serveur.RecepteurUDP;
 import serveur.RegistreSerres;
@@ -30,7 +32,8 @@ public class TestReception {
     private static int echecs = 0;
 
     public static void main(String[] args) throws Exception {
-        registre = new RegistreSerres();
+        registre = new RegistreSerres(new GestionnaireAlertes(
+                new ConfigServeur("config/serveur.properties").seuils()));
         udp = new RecepteurUDP(0, registre);
         tcp = new RecepteurTCP(0, 10, 1000, registre);
         new Thread(udp).start();

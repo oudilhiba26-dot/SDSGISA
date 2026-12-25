@@ -1,5 +1,6 @@
 package serveur;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -11,6 +12,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class RegistreSerres {
     private final ConcurrentHashMap<String, EtatSerre> serres = new ConcurrentHashMap<>();
+    private final GestionnaireAlertes alertes;
+
+    public RegistreSerres(GestionnaireAlertes alertes) {
+        this.alertes = alertes;
+    }
 
     /** Traite une mesure reçue par UDP. */
     public void traiterMesure(Message message) {
@@ -18,17 +24,21 @@ public class RegistreSerres {
         Double temperature = message.nombreOuNull("temperature");
         Double humiditeAir = message.nombreOuNull("humiditeAir");
         Double humiditeSol = message.nombreOuNull("humiditeSol");
-        message.date("timestamp");
+        LocalDateTime date = message.date("timestamp");
 
         EtatSerre serre = trouverOuCreer(message.serreId());
         serre.noterMessageRecu();
         serre.recevoirMesures(temperature, humiditeAir, humiditeSol);
+
+        alertes.verifierMesure(serre.getId(), "temperature", temperature, date);
+        alertes.verifierMesure(serre.getId(), "humiditeAir", humiditeAir, date);
+        alertes.verifierMesure(serre.getId(), "humiditeSol", humiditeSol, date);
     }
 
     /** Traite un événement reçu par TCP. Renvoie false si c'est un doublon, qui est alors ignoré. */
     public boolean traiterEvenement(Message message) {
         TypeEvenement type = TypeEvenement.lire(message.texte("type"));
-        message.date("timestamp");
+        LocalDateTime date = message.date("timestamp");
 
         if (type == TypeEvenement.IDENTIFICATION) {
             String nom = message.texte("nom");
@@ -40,9 +50,24 @@ public class RegistreSerres {
             return serre.estNouveau(message.brut());
         }
 
+        // Un événement configuré concerne la serre entière : il n'a pas de capteur
+        String capteur = type == TypeEvenement.EVENEMENT_CONFIGURE ? null : lireCapteur(message);
+        Double valeur = message.nombreOuNull("valeur");
         EtatSerre serre = trouverOuCreer(message.serreId());
         serre.noterMessageRecu();
-        return serre.estNouveau(message.brut());
+        boolean nouveau = serre.estNouveau(message.brut());
+        if (nouveau) {
+            alertes.traiterEvenement(serre.getId(), type, capteur, valeur, date);
+        }
+        return nouveau;
+    }
+
+    private static String lireCapteur(Message message) {
+        String capteur = message.texte("capteur");
+        if (!Seuils.CAPTEURS.contains(capteur)) {
+            throw new IllegalArgumentException("capteur inconnu : " + capteur);
+        }
+        return capteur;
     }
 
     /**

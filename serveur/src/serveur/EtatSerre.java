@@ -28,6 +28,8 @@ public class EtatSerre {
 
     /** Heure du SERVEUR à la réception, et non l'heure écrite par l'agent. */
     private LocalDateTime dernierMessage;
+    /** Même instant, mesuré avec un chronomètre : il ne saute pas si l'heure de l'ordinateur change. */
+    private long chronoDernierMessage = System.nanoTime();
 
     /** Quand la limite est dépassée, le plus ancien événement est retiré automatiquement. */
     private final Map<String, Boolean> evenementsRecents = new LinkedHashMap<String, Boolean>() {
@@ -77,6 +79,12 @@ public class EtatSerre {
     /** L'agent vient de donner signe de vie. */
     public synchronized void noterMessageRecu() {
         dernierMessage = LocalDateTime.now();
+        chronoDernierMessage = System.nanoTime();
+    }
+
+    /** Temps écoulé depuis le dernier message, en millisecondes. */
+    public synchronized long silenceMs() {
+        return (System.nanoTime() - chronoDernierMessage) / 1_000_000;
     }
 
     /** Renvoie false si ce message exact a déjà été reçu (l'agent renvoie quand le OK s'est perdu). */
