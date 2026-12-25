@@ -5,6 +5,7 @@ import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -41,18 +42,32 @@ public class GestionnaireUtilisateurs {
     public void charger(List<String> comptesInitiaux) throws IOException {
         historique.relireUtilisateurs(u -> utilisateurs.put(u.getNom(), u));
         if (utilisateurs.isEmpty()) {
+            // On vérifie tous les comptes avant d'enregistrer le premier : c'est tout ou rien
+            List<Utilisateur> nouveaux = new ArrayList<>();
             for (String compte : comptesInitiaux) {
                 String[] morceaux = compte.split(":", 3);
                 if (morceaux.length < 3) {
                     throw new IllegalArgumentException("compte initial invalide, il faut nom:ROLE:motDePasse");
                 }
-                enregistrer(morceaux[0], morceaux[2], Choix.lire(morceaux[1], Role.class));
+                nouveaux.add(creer(morceaux[0], morceaux[2], Choix.lire(morceaux[1], Role.class)));
             }
+            nouveaux.forEach(this::enregistrer);
         }
     }
 
     /** Crée le compte, ou remplace son mot de passe et son rôle s'il existe déjà. */
     public void enregistrer(String nom, String motDePasse, Role role) {
+        enregistrer(creer(nom, motDePasse, role));
+    }
+
+    private void enregistrer(Utilisateur u) {
+        utilisateurs.put(u.getNom(), u);
+        historique.enregistrerUtilisateur(u);
+        sessions.values().removeIf(s -> s.getNom().equals(u.getNom())); // l'ancien mot de passe ne sert plus
+    }
+
+    /** Vérifie les informations d'un compte et le prépare, sans l'enregistrer. */
+    private Utilisateur creer(String nom, String motDePasse, Role role) {
         if (nom == null || !nom.matches("[A-Za-z0-9_.-]{1,30}")) {
             throw new IllegalArgumentException("nom d'utilisateur invalide (lettres, chiffres, _ . - ; 30 au plus)");
         }
@@ -63,10 +78,7 @@ public class GestionnaireUtilisateurs {
             throw new IllegalArgumentException("role obligatoire");
         }
         String sel = texteAuHasard();
-        Utilisateur u = new Utilisateur(nom, role, sel, empreinte(motDePasse, sel));
-        utilisateurs.put(nom, u);
-        historique.enregistrerUtilisateur(u);
-        sessions.values().removeIf(s -> s.getNom().equals(nom)); // l'ancien mot de passe ne sert plus
+        return new Utilisateur(nom, role, sel, empreinte(motDePasse, sel));
     }
 
     /** Le message d'erreur ne dit pas si c'est le nom ou le mot de passe qui est faux. */

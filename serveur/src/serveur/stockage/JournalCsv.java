@@ -3,6 +3,7 @@ package serveur.stockage;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,6 +35,7 @@ public class JournalCsv {
         this.colonnes = colonnes;
     }
 
+    /** Lance UncheckedIOException, avec une explication, si le fichier existant n'est pas lisible en UTF-8. */
     public synchronized void ouvrir() throws IOException {
         if (Files.exists(fichier)) {
             retirerLigneIncomplete();
@@ -41,6 +43,9 @@ public class JournalCsv {
         if (Files.exists(fichier)) {
             try (Stream<String> lignes = Files.lines(fichier, StandardCharsets.UTF_8)) {
                 nombreLignes = lignes.count();
+            } catch (UncheckedIOException e) {
+                throw new UncheckedIOException("le fichier " + fichier + " n'est pas lisible en UTF-8."
+                        + " S'il a ete modifie avec Excel, l'enregistrer a nouveau au format CSV UTF-8", e.getCause());
             }
         }
         sortie = Files.newBufferedWriter(fichier, StandardCharsets.UTF_8,

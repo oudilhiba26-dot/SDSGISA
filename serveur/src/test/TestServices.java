@@ -78,6 +78,7 @@ public class TestServices {
             interventionsRest();
             erreursRest();
             comptes();
+            comptesInitiaux();
         } finally {
             rest.arreter();
             rmi.arreter();
@@ -266,6 +267,17 @@ public class TestServices {
         verifier("apres un redemarrage : le nouveau mot de passe est garde",
                 apresRedemarrage.connecter("tech", "change99") != null
                         && lance(AuthentificationException.class, () -> apresRedemarrage.connecter("tech", "tech123")));
+    }
+
+    private static void comptesInitiaux() throws Exception {
+        ServeurDeTest serveur = new ServeurDeTest(ServeurDeTest.nouveauDossier());
+        GestionnaireUtilisateurs utilisateurs = new GestionnaireUtilisateurs(60, serveur.historique);
+        verifier("comptes initiaux : une erreur dans le deuxieme, aucun n'est cree",
+                lance(IllegalArgumentException.class, () -> utilisateurs.charger(
+                        Arrays.asList("admin:ADMINISTRATEUR:admin123", "tech:TECHNICIEN:abc")))
+                        && utilisateurs.roles().isEmpty());
+        utilisateurs.charger(COMPTES);
+        verifier("comptes initiaux : apres la correction, tous sont crees", utilisateurs.roles().size() == 2);
     }
 
     // ---------- Outils ----------
