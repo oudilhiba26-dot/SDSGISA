@@ -2,6 +2,7 @@ SERVEUR CENTRAL - lancement (JDK 11 ou plus recent, aucune bibliotheque)
 
 Etape 1 : reception UDP, reception TCP et etat des serres.
 Etape 2 : seuils configurables, alertes et detection des agents inactifs.
+Etape 3 : historique dans des fichiers CSV, relu au demarrage.
 
 Windows : double-clic sur compiler.bat, puis sur lancer.bat
 
@@ -12,6 +13,7 @@ A la main, dans un terminal ouvert dans ce dossier :
 Commandes dans la fenetre du serveur :
   serres    affiche les serres connues et leurs dernieres mesures
   alertes   affiche les alertes ouvertes et fermees
+  historique SERRE_01   affiche les 10 dernieres mesures de cette serre
   quitter   arrete le serveur
 
 Ensuite, lancer les agents dans d'autres fenetres. Il faut fermer ServeurTest avant :
@@ -20,5 +22,9 @@ deux programmes ne peuvent pas ecouter sur les memes ports.
 Tests automatiques :
   java -cp out test.TestReception
   java -cp out test.TestAlertes
+  java -cp out test.TestHistorique
+
+L'historique est dans le dossier donnees/ (mesures, evenements, alertes, serres).
+Pour repartir de zero : arreter le serveur, puis supprimer ce dossier.
 
 Les seuils et le delai d'inactivite se reglent dans config/serveur.properties.

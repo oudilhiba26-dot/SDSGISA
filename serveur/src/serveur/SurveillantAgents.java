@@ -22,7 +22,10 @@ public class SurveillantAgents implements Runnable {
         try {
             for (EtatSerre serre : registre.lister()) {
                 boolean inactif = serre.silenceMs() > delaiMs;
-                alertes.signalerActivite(serre.getId(), inactif, LocalDateTime.now());
+                // Après un redémarrage, on attend un vrai message avant de déclarer l'agent actif
+                if (inactif || serre.estVueDepuisDemarrage()) {
+                    alertes.signalerActivite(serre.getId(), inactif, LocalDateTime.now());
+                }
             }
         } catch (RuntimeException e) {
             // Sans ce catch, la minuterie arrêterait la surveillance à la première erreur

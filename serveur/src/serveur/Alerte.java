@@ -54,6 +54,10 @@ public class Alerte {
         return capteur;
     }
 
+    public String getMessage() {
+        return message;
+    }
+
     public LocalDateTime getDebut() {
         return debut;
     }

@@ -1,5 +1,6 @@
 package serveur;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -17,6 +18,7 @@ import java.util.TreeMap;
  */
 public class GestionnaireAlertes {
     private final Seuils seuils;
+    private final Historique historique;
 
     /** Toutes les alertes, par numéro. Une alerte fermée remplace sa version ouverte. */
     private final Map<Integer, Alerte> toutes = new TreeMap<>();
@@ -24,8 +26,20 @@ public class GestionnaireAlertes {
     private final Map<String, Alerte> ouvertes = new HashMap<>();
     private int dernierNumero = 0;
 
-    public GestionnaireAlertes(Seuils seuils) {
+    public GestionnaireAlertes(Seuils seuils, Historique historique) {
         this.seuils = seuils;
+        this.historique = historique;
+    }
+
+    /** Retrouve les alertes d'avant l'arrêt du serveur. La numérotation continue. */
+    public synchronized void charger() throws IOException {
+        for (Alerte a : historique.relireAlertes()) {
+            toutes.put(a.getNumero(), a);
+            if (a.estOuverte()) {
+                ouvertes.put(cle(a.getSerreId(), a.getType(), a.getCapteur()), a);
+            }
+            dernierNumero = Math.max(dernierNumero, a.getNumero());
+        }
     }
 
     /** Vérifie une mesure reçue par UDP. valeur est null si le capteur est en panne. */
@@ -42,12 +56,14 @@ public class GestionnaireAlertes {
         }
     }
 
-    /** Traite un événement reçu par TCP. valeur peut être null. */
-    public synchronized void traiterEvenement(String serreId, TypeEvenement type, String capteur, Double valeur,
-                                              LocalDateTime date) {
-        switch (type) {
+    /** Traite un événement reçu par TCP. */
+    public synchronized void traiterEvenement(Evenement e) {
+        String serreId = e.getSerreId();
+        String capteur = e.getCapteur();
+        LocalDateTime date = e.getDate();
+        switch (e.getType()) {
             case DEPASSEMENT_SEUIL:
-                ouvrir(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, decrire(serreId, capteur, valeur), date);
+                ouvrir(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, decrire(serreId, capteur, e.getValeur()), date);
                 break;
             case RETOUR_NORMAL:
                 fermerSiPlusRecent(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, date);
@@ -77,6 +93,7 @@ public class GestionnaireAlertes {
             Alerte alerte = new Alerte(++dernierNumero, serreId, type, capteur, message, date);
             toutes.put(alerte.getNumero(), alerte);
             ouvertes.put(cle(serreId, type, capteur), alerte);
+            historique.enregistrerAlerte(alerte);
             System.out.println("[ALERTE] ouverte  " + alerte);
         }
     }
@@ -87,6 +104,7 @@ public class GestionnaireAlertes {
             Alerte fermee = ouverte.fermer(date);
             toutes.put(fermee.getNumero(), fermee);
             ouvertes.remove(cle(serreId, type, capteur));
+            historique.enregistrerAlerte(fermee);
             System.out.println("[ALERTE] fermee   " + fermee);
         }
     }
