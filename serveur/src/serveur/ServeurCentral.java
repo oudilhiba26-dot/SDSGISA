@@ -23,6 +23,7 @@ public class ServeurCentral {
         }
         try {
             demarrer(config);
+            return;
         } catch (IllegalArgumentException e) {
             System.out.println("Configuration invalide : " + e.getMessage());
         } catch (InterruptedException e) {
@@ -30,63 +31,66 @@ public class ServeurCentral {
         } catch (IOException e) {
             System.out.println("Demarrage impossible : " + e.getMessage());
         }
+        System.exit(1); // libère les ports déjà ouverts
     }
 
     private static void demarrer(ConfigServeur config) throws IOException, InterruptedException {
-        int portUdp = config.entier("serveur.portUDP", 1, 65535);
-        int portTcp = config.entier("serveur.portTCP", 1, 65535);
-        int nombreThreads = config.entier("tcp.nombreThreads", 1, 1000);
-        int delaiLectureMs = config.entier("tcp.delaiLectureMs", 1, 60000);
-
-        int delaiInactiviteMs = config.entier("inactivite.delaiMs", 1, 86_400_000);
-        int verificationMs = config.entier("inactivite.verificationMs", 1, 60000);
-
+        // 1. Les objets partagés par tous les threads
         Historique historique = new Historique(Paths.get(config.texte("historique.dossier")));
         GestionnaireAlertes alertes = new GestionnaireAlertes(config.seuils(), historique);
         RegistreSerres registre = new RegistreSerres(alertes, historique);
         GestionnaireInterventions interventions =
                 new GestionnaireInterventions(config.liste("interventions.equipes"), registre, historique);
-        RecepteurUDP udp;
-        try {
-            udp = new RecepteurUDP(portUdp, registre);
-        } catch (IOException e) {
-            throw portIndisponible("UDP " + portUdp, e);
-        }
-        RecepteurTCP tcp;
-        try {
-            tcp = new RecepteurTCP(portTcp, nombreThreads, delaiLectureMs, registre);
-        } catch (IOException e) {
-            udp.arreter();
-            throw portIndisponible("TCP " + portTcp, e);
-        }
+        GestionnaireUtilisateurs utilisateurs = new GestionnaireUtilisateurs(
+                config.entier("utilisateurs.dureeSessionMinutes", 1, 100_000), historique);
+        ServiceSerresImpl service =
+                new ServiceSerresImpl(registre, alertes, interventions, utilisateurs, historique);
+        SurveillantAgents surveillant =
+                new SurveillantAgents(registre, alertes, config.entier("inactivite.delaiMs", 1, 86_400_000));
+        int verificationMs = config.entier("inactivite.verificationMs", 1, 60000);
 
-        // Les ports sont à nous : aucun autre serveur n'utilise ces fichiers. On relit l'historique
-        // avant de démarrer les threads, pour partir d'un état complet.
+        // 2. Les ports. Une fois ouverts, on est sûr qu'aucun autre serveur n'utilise les fichiers
+        int portUdp = port(config, "serveur.portUDP");
+        int portTcp = port(config, "serveur.portTCP");
+        int portRmi = port(config, "rmi.port");
+        int portRest = port(config, "rest.port");
+        RecepteurUDP udp = ouvrir("UDP " + portUdp, () -> new RecepteurUDP(portUdp, registre));
+        RecepteurTCP tcp = ouvrir("TCP " + portTcp, () -> new RecepteurTCP(portTcp,
+                config.entier("tcp.nombreThreads", 1, 1000), config.entier("tcp.delaiLectureMs", 1, 60000), registre));
+        ServeurRmi rmi = ouvrir("RMI " + portRmi, () -> new ServeurRmi(portRmi, config.texte("rmi.hote")));
+        ApiRest rest = ouvrir("REST " + portRest, () -> new ApiRest(portRest,
+                config.entier("rest.nombreThreads", 1, 1000), config.texte("rest.origineAutorisee"), service));
+
+        // 3. L'historique, relu avant de démarrer les threads pour partir d'un état complet
         try {
             historique.ouvrir();
             registre.charger();
             alertes.charger();
             interventions.charger();
+            utilisateurs.charger(config.liste("utilisateurs.initiaux"));
         } catch (IOException e) {
-            udp.arreter();
-            tcp.arreter();
             throw new IOException("historique illisible : " + e, e);
         }
         System.out.println("Historique relu : " + registre.lister().size() + " serre(s), "
                 + alertes.lister().size() + " alerte(s), "
                 + interventions.lister().size() + " intervention(s)");
 
+        // 4. Les threads
         Thread threadUdp = new Thread(udp, "reception-udp");
         Thread threadTcp = new Thread(tcp, "reception-tcp");
         threadUdp.start();
         threadTcp.start();
         // Une minuterie lance la vérification des agents à intervalle régulier, dans son propre thread
         ScheduledExecutorService minuterie = Executors.newSingleThreadScheduledExecutor();
-        minuterie.scheduleAtFixedRate(new SurveillantAgents(registre, alertes, delaiInactiviteMs),
-                verificationMs, verificationMs, TimeUnit.MILLISECONDS);
-        System.out.println("Serveur central demarre : UDP " + portUdp + ", TCP " + portTcp);
+        minuterie.scheduleAtFixedRate(surveillant, verificationMs, verificationMs, TimeUnit.MILLISECONDS);
+        rmi.demarrer(service);
+        rest.demarrer();
+        System.out.println("Serveur central demarre : UDP " + portUdp + ", TCP " + portTcp
+                + ", RMI " + portRmi + ", REST " + portRest);
 
         if (new Console(registre, alertes, interventions, historique).ecouter()) {
+            rest.arreter();
+            rmi.arreter();
             minuterie.shutdown();
             udp.arreter();
             tcp.arreter();
@@ -99,8 +103,21 @@ public class ServeurCentral {
         }
     }
 
-    private static IOException portIndisponible(String port, IOException cause) {
-        return new IOException("port " + port + " indisponible (" + cause.getMessage()
-                + "). Un autre serveur (ServeurTest ?) l'utilise peut-etre deja.", cause);
+    private static int port(ConfigServeur config, String cle) {
+        return config.entier(cle, 1, 65535);
+    }
+
+    private interface Ouverture<T> {
+        T ouvrir() throws IOException;
+    }
+
+    /** Ouvre un port, avec un message d'erreur clair s'il est déjà utilisé. */
+    private static <T> T ouvrir(String port, Ouverture<T> ouverture) throws IOException {
+        try {
+            return ouverture.ouvrir();
+        } catch (IOException e) {
+            throw new IOException("port " + port + " indisponible (" + e.getMessage()
+                    + "). Un autre programme (ServeurTest ?) l'utilise peut-etre deja.", e);
+        }
     }
 }

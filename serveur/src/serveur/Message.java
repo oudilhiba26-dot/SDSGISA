@@ -4,16 +4,15 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.Map;
 
-/** Un message JSON reçu d'un agent, avec des méthodes qui vérifient chaque champ. */
+/** Un message JSON reçu d'un agent ou de l'interface Web, avec des méthodes qui vérifient chaque champ. */
 public class Message {
     private final String brut;
     private final Map<String, Object> champs;
 
-    /** Lance IllegalArgumentException si le JSON est invalide ou sans serreId. */
+    /** Lance IllegalArgumentException si le JSON est invalide. */
     public Message(String brut) {
         this.brut = brut;
         this.champs = LecteurJson.lire(brut);
-        texte("serreId");
     }
 
     public String brut() {

@@ -11,6 +11,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * Un fichier CSV où l'on ajoute des lignes, sans jamais modifier les anciennes.
@@ -23,6 +24,8 @@ public class JournalCsv {
     private final Path fichier;
     private final String[] colonnes;
     private Writer sortie;
+    /** Nombre de lignes complètes, avec celle des noms de colonnes. */
+    private long nombreLignes = 0;
 
     public JournalCsv(Path fichier, String... colonnes) {
         this.fichier = fichier;
@@ -33,10 +36,14 @@ public class JournalCsv {
         if (Files.exists(fichier)) {
             retirerLigneIncomplete();
         }
-        boolean nouveau = !Files.exists(fichier) || Files.size(fichier) == 0;
+        if (Files.exists(fichier)) {
+            try (Stream<String> lignes = Files.lines(fichier, StandardCharsets.UTF_8)) {
+                nombreLignes = lignes.count();
+            }
+        }
         sortie = Files.newBufferedWriter(fichier, StandardCharsets.UTF_8,
                 StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        if (nouveau) {
+        if (nombreLignes == 0) {
             ecrire((Object[]) colonnes);
         }
     }
@@ -66,6 +73,17 @@ public class JournalCsv {
         if (champs.length != colonnes.length) {
             throw new IllegalArgumentException("nombre de colonnes incorrect pour " + fichier);
         }
+        try {
+            sortie.write(ligne(champs));
+            sortie.flush();
+            nombreLignes++;
+        } catch (IOException e) {
+            System.out.println("[HISTORIQUE] ecriture impossible dans " + fichier + " : " + e.getMessage());
+        }
+    }
+
+    /** Écrit une ligne de CSV, avec le \n final. */
+    public static String ligne(Object... champs) {
         StringBuilder ligne = new StringBuilder();
         for (int i = 0; i < champs.length; i++) {
             if (i > 0) {
@@ -73,22 +91,28 @@ public class JournalCsv {
             }
             ligne.append(proteger(champs[i]));
         }
-        try {
-            sortie.write(ligne.append('\n').toString());
-            sortie.flush();
-        } catch (IOException e) {
-            System.out.println("[HISTORIQUE] ecriture impossible dans " + fichier + " : " + e.getMessage());
-        }
+        return ligne.append('\n').toString();
     }
 
-    /** Donne chaque ligne à l'action, dans l'ordre. Une ligne illisible est signalée et ignorée. */
-    public synchronized void parcourir(Consumer<String[]> action) throws IOException {
+    /** La ligne des noms de colonnes. */
+    public String entete() {
+        return ligne((Object[]) colonnes);
+    }
+
+    /**
+     * Donne chaque ligne à l'action, dans l'ordre. Une ligne illisible est signalée et ignorée.
+     * La lecture peut être longue : elle se fait sans verrou, pour ne pas bloquer la réception des
+     * mesures. On s'arrête aux lignes déjà complètes au départ, et on n'en modifie jamais aucune.
+     */
+    public void parcourir(Consumer<String[]> action) throws IOException {
+        long derniere;
+        synchronized (this) {
+            derniere = nombreLignes;
+        }
         try (BufferedReader entree = Files.newBufferedReader(fichier, StandardCharsets.UTF_8)) {
             entree.readLine(); // les noms de colonnes
-            int numero = 1;
-            String ligne;
-            while ((ligne = entree.readLine()) != null) {
-                numero++;
+            for (long numero = 2; numero <= derniere; numero++) {
+                String ligne = entree.readLine();
                 try {
                     String[] champs = decouper(ligne);
                     if (champs.length != colonnes.length) {

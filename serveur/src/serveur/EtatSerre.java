@@ -1,8 +1,10 @@
 package serveur;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -128,6 +130,17 @@ public class EtatSerre {
         Map<String, Double> valeurs = new LinkedHashMap<>();
         capteurs.forEach((nomCapteur, capteur) -> valeurs.put(nomCapteur, capteur.derniereValeur));
         return Collections.unmodifiableMap(valeurs);
+    }
+
+    /** Copie l'état actuel pour l'envoyer à une interface. */
+    public synchronized FicheSerre fiche(StatutSerre statut) {
+        List<String> enPanne = new ArrayList<>();
+        capteurs.forEach((nomCapteur, capteur) -> {
+            if (capteur.enPanne) {
+                enPanne.add(nomCapteur);
+            }
+        });
+        return new FicheSerre(id, nom, site, surface, statut, dernieresValeurs(), enPanne, dernierMessage);
     }
 
     @Override

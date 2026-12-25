@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -16,14 +15,13 @@ import java.util.function.Consumer;
 
 /** Enregistre tout dans des fichiers CSV, et les relit quand le serveur redémarre. */
 public class Historique {
-    private static final DateTimeFormatter FORMAT_DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
-
     private final Path dossier;
     private final JournalCsv serres;
     private final JournalCsv mesures;
     private final JournalCsv evenements;
     private final JournalCsv alertes;
     private final JournalCsv interventions;
+    private final JournalCsv utilisateurs;
 
     public Historique(Path dossier) {
         this.dossier = dossier;
@@ -36,6 +34,7 @@ public class Historique {
                 "numero", "serreId", "type", "capteur", "message", "debut", "fin");
         interventions = new JournalCsv(dossier.resolve("interventions.csv"),
                 "numero", "serreId", "description", "etat", "equipe", "creation", "dernierChangement");
+        utilisateurs = new JournalCsv(dossier.resolve("utilisateurs.csv"), "nom", "role", "sel", "empreinte");
     }
 
     public void ouvrir() throws IOException {
@@ -45,6 +44,7 @@ public class Historique {
         evenements.ouvrir();
         alertes.ouvrir();
         interventions.ouvrir();
+        utilisateurs.ouvrir();
     }
 
     public void fermer() {
@@ -53,6 +53,7 @@ public class Historique {
         evenements.fermer();
         alertes.fermer();
         interventions.fermer();
+        utilisateurs.fermer();
     }
 
     // ---------- Écriture ----------
@@ -62,12 +63,7 @@ public class Historique {
     }
 
     public void enregistrerMesure(Mesure m) {
-        List<Object> champs = new ArrayList<>(
-                Arrays.asList(texte(m.getReception()), texte(m.getDate()), m.getSerreId()));
-        for (String capteur : Seuils.CAPTEURS) {
-            champs.add(m.valeur(capteur));
-        }
-        mesures.ecrire(champs.toArray());
+        mesures.ecrire(champs(m));
     }
 
     public void enregistrerEvenement(LocalDateTime reception, Evenement e) {
@@ -77,14 +73,57 @@ public class Historique {
 
     /** Une alerte a une ligne à son ouverture, puis une deuxième, avec le même numéro, à sa fermeture. */
     public void enregistrerAlerte(Alerte a) {
-        alertes.ecrire(a.getNumero(), a.getSerreId(), a.getType(), a.getCapteur(), a.getMessage(),
-                texte(a.getDebut()), texte(a.getFin()));
+        alertes.ecrire(champs(a));
     }
 
     /** Une ligne à chaque étape : le fichier garde tout le parcours de l'intervention. */
     public void enregistrerIntervention(Intervention i) {
-        interventions.ecrire(i.getNumero(), i.getSerreId(), i.getDescription(), i.getEtat(), i.getEquipe(),
-                texte(i.getCreation()), texte(i.getDernierChangement()));
+        interventions.ecrire(champs(i));
+    }
+
+    public void enregistrerUtilisateur(Utilisateur u) {
+        utilisateurs.ecrire(u.getNom(), u.getRole(), u.getSel(), u.getEmpreinte());
+    }
+
+    // ---------- Export ----------
+
+    public String csvMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua) throws IOException {
+        StringBuilder csv = new StringBuilder(mesures.entete());
+        parcourirMesures(serreId, depuis, jusqua, m -> csv.append(JournalCsv.ligne(champs(m))));
+        return csv.toString();
+    }
+
+    public String csvAlertes(List<Alerte> liste) {
+        StringBuilder csv = new StringBuilder(alertes.entete());
+        liste.forEach(a -> csv.append(JournalCsv.ligne(champs(a))));
+        return csv.toString();
+    }
+
+    public String csvInterventions(List<Intervention> liste) {
+        StringBuilder csv = new StringBuilder(interventions.entete());
+        liste.forEach(i -> csv.append(JournalCsv.ligne(champs(i))));
+        return csv.toString();
+    }
+
+    // ---------- Les colonnes de chaque fichier ----------
+
+    private static Object[] champs(Mesure m) {
+        List<Object> champs = new ArrayList<>(
+                Arrays.asList(texte(m.getReception()), texte(m.getDate()), m.getSerreId()));
+        for (String capteur : Seuils.CAPTEURS) {
+            champs.add(m.valeur(capteur));
+        }
+        return champs.toArray();
+    }
+
+    private static Object[] champs(Alerte a) {
+        return new Object[] {a.getNumero(), a.getSerreId(), a.getType(), a.getCapteur(), a.getMessage(),
+                texte(a.getDebut()), texte(a.getFin())};
+    }
+
+    private static Object[] champs(Intervention i) {
+        return new Object[] {i.getNumero(), i.getSerreId(), i.getDescription(), i.getEtat(), i.getEquipe(),
+                texte(i.getCreation()), texte(i.getDernierChangement())};
     }
 
     // ---------- Lecture ----------
@@ -95,12 +134,25 @@ public class Historique {
     }
 
     public void relireMesures(Consumer<Mesure> action) throws IOException {
+        parcourirMesures(null, null, null, action);
+    }
+
+    /** Donne à l'action les mesures d'une serre (null = toutes) entre deux dates incluses (null = sans limite). */
+    public void parcourirMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua,
+                                 Consumer<Mesure> action) throws IOException {
         mesures.parcourir(c -> {
+            if (serreId != null && !c[2].equals(serreId)) {
+                return;
+            }
+            LocalDateTime date = LocalDateTime.parse(c[1]);
+            if (!Heure.estEntre(date, depuis, jusqua)) {
+                return;
+            }
             Map<String, Double> valeurs = new HashMap<>();
             for (int i = 0; i < Seuils.CAPTEURS.size(); i++) {
                 valeurs.put(Seuils.CAPTEURS.get(i), nombre(c[3 + i])); // après reception, date et serreId
             }
-            action.accept(new Mesure(LocalDateTime.parse(c[0]), LocalDateTime.parse(c[1]), c[2], valeurs));
+            action.accept(new Mesure(LocalDateTime.parse(c[0]), date, c[2], valeurs));
         });
     }
 
@@ -131,20 +183,13 @@ public class Historique {
         return parNumero.values();
     }
 
-    /** Les mesures d'une serre entre deux dates (incluses), dans l'ordre de réception. */
-    public List<Mesure> chercherMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua)
-            throws IOException {
-        List<Mesure> resultat = new ArrayList<>();
-        relireMesures(m -> {
-            if (m.getSerreId().equals(serreId) && !m.getDate().isBefore(depuis) && !m.getDate().isAfter(jusqua)) {
-                resultat.add(m);
-            }
-        });
-        return resultat;
+    /** Dans l'ordre : la dernière ligne d'un compte est la bonne. */
+    public void relireUtilisateurs(Consumer<Utilisateur> action) throws IOException {
+        utilisateurs.parcourir(c -> action.accept(new Utilisateur(c[0], Role.valueOf(c[1]), c[2], c[3])));
     }
 
     private static String texte(LocalDateTime date) {
-        return date == null ? null : date.format(FORMAT_DATE);
+        return date == null ? null : Heure.ecrire(date);
     }
 
     private static Double nombre(String texte) {

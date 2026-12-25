@@ -1,12 +1,14 @@
 package serveur;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
 /** Les mesures d'une serre à un instant donné. Une valeur est null si le capteur était en panne. */
-public class Mesure {
+public class Mesure implements Serializable {
+    private static final long serialVersionUID = 1L;
     private static final double TEMPERATURE_MIN = -50;
     private static final double TEMPERATURE_MAX = 80;
 
