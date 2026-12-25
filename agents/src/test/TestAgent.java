@@ -123,6 +123,7 @@ public class TestAgent {
                 }
             }
             tcp.interrupt();
+            tcp.join(5000); // son dernier message s'affiche avant le bilan
         }
         verifier("message refuse abandonne, reseau coupe reessaye", recus.toString().equals("IABB"));
     }
