@@ -8,6 +8,7 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * THREAD TCP : accepte les connexions des agents. Chaque connexion est confiée
@@ -40,7 +41,12 @@ public class RecepteurTCP implements Runnable {
                 }
             }
         }
-        groupe.shutdown(); // les connexions déjà acceptées se terminent normalement
+        groupe.shutdown(); // plus de nouvelle connexion, mais celles déjà acceptées se terminent
+        try {
+            groupe.awaitTermination(2L * delaiLectureMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** Une connexion = une ligne JSON reçue, puis une réponse. */

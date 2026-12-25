@@ -30,6 +30,7 @@ public class EtatSerre {
     private LocalDateTime dernierMessage;
     /** Même instant, mesuré avec un chronomètre : il ne saute pas si l'heure de l'ordinateur change. */
     private long chronoDernierMessage = System.nanoTime();
+    private boolean vueDepuisDemarrage = false;
 
     /** Quand la limite est dépassée, le plus ancien événement est retiré automatiquement. */
     private final Map<String, Boolean> evenementsRecents = new LinkedHashMap<String, Boolean>() {
@@ -63,11 +64,16 @@ public class EtatSerre {
         this.id = id;
     }
 
-    public synchronized void identifier(String nom, String site, double surface) {
+    /** Renvoie true si l'identité est nouvelle ou a changé. */
+    public synchronized boolean identifier(String nom, String site, double surface) {
+        if (identifiee && nom.equals(this.nom) && site.equals(this.site) && surface == this.surface) {
+            return false;
+        }
         this.nom = nom;
         this.site = site;
         this.surface = surface;
         this.identifiee = true;
+        return true;
     }
 
     public synchronized void recevoirMesures(Double temperature, Double humiditeAir, Double humiditeSol) {
@@ -77,19 +83,30 @@ public class EtatSerre {
     }
 
     /** L'agent vient de donner signe de vie. */
-    public synchronized void noterMessageRecu() {
-        dernierMessage = LocalDateTime.now();
+    public synchronized void noterMessageRecu(LocalDateTime reception) {
+        dernierMessage = reception;
+        vueDepuisDemarrage = true;
         chronoDernierMessage = System.nanoTime();
     }
 
-    /** Temps écoulé depuis le dernier message, en millisecondes. */
+    /** Remet l'heure lue dans l'historique, au démarrage : ce n'est pas un nouveau message. */
+    public synchronized void restaurerDernierMessage(LocalDateTime reception) {
+        dernierMessage = reception;
+    }
+
+    /** Faux si la serre est connue seulement par l'historique. */
+    public synchronized boolean estVueDepuisDemarrage() {
+        return vueDepuisDemarrage;
+    }
+
+    /** Temps écoulé depuis le dernier message (ou depuis le démarrage du serveur), en millisecondes. */
     public synchronized long silenceMs() {
         return (System.nanoTime() - chronoDernierMessage) / 1_000_000;
     }
 
-    /** Renvoie false si ce message exact a déjà été reçu (l'agent renvoie quand le OK s'est perdu). */
-    public synchronized boolean estNouveau(String messageBrut) {
-        return evenementsRecents.put(messageBrut, Boolean.TRUE) == null;
+    /** Renvoie false si cet événement a déjà été reçu (l'agent renvoie quand le OK s'est perdu). */
+    public synchronized boolean estNouveau(Evenement evenement) {
+        return evenementsRecents.put(evenement.cle(), Boolean.TRUE) == null;
     }
 
     public String getId() {

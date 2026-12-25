@@ -1,10 +1,13 @@
 package test;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
 import java.util.Properties;
 import java.util.concurrent.CountDownLatch;
 import serveur.Alerte;
 import serveur.GestionnaireAlertes;
+import serveur.Historique;
 import serveur.Message;
 import serveur.RegistreSerres;
 import serveur.Seuils;
@@ -28,7 +31,7 @@ public class TestAlertes {
         System.exit(echecs == 0 ? 0 : 1);
     }
 
-    private static void seuilsConfigurables() {
+    private static void seuilsConfigurables() throws IOException {
         recommencer("seuil.S2.temperature.max", "38");
         mesure("S1", "36.0", 0);
         mesure("S2", "36.0", 0);
@@ -38,7 +41,7 @@ public class TestAlertes {
         verifier("seuil qui n'est pas un nombre refuse au demarrage", refuse("seuil.humiditeSol.min", "abc"));
     }
 
-    private static void depassementEtRetour() {
+    private static void depassementEtRetour() throws IOException {
         recommencer();
         mesure("S1", "35.0", 0);
         verifier("35.0 est encore permis", ouvertes("S1") == 0);
@@ -56,7 +59,7 @@ public class TestAlertes {
         verifier("trop froid : une nouvelle alerte est creee", alertes.lister().size() == 2);
     }
 
-    private static void capteurEnPanne() {
+    private static void capteurEnPanne() throws IOException {
         recommencer();
         mesure("S1", "36.0", 0);
         mesure("S1", "null", 1);
@@ -65,7 +68,7 @@ public class TestAlertes {
         verifier("capteur repare et valeur normale : tout est ferme", ouvertes("S1") == 0);
     }
 
-    private static void evenementsEnRetard() {
+    private static void evenementsEnRetard() throws IOException {
         recommencer();
         mesure("S1", "36.0", 30);
         evenement("S1", "RETOUR_NORMAL", "33.9", 10);
@@ -120,9 +123,11 @@ public class TestAlertes {
     // ---------- Outils ----------
 
     /** Nouveau serveur vide. exception : une clé et une valeur à ajouter à la configuration. */
-    private static void recommencer(String... exception) {
-        alertes = new GestionnaireAlertes(new Seuils(config(exception)));
-        registre = new RegistreSerres(alertes);
+    private static void recommencer(String... exception) throws IOException {
+        Historique historique = new Historique(Files.createTempDirectory("test-alertes"));
+        historique.ouvrir();
+        alertes = new GestionnaireAlertes(new Seuils(config(exception)), historique);
+        registre = new RegistreSerres(alertes, historique);
     }
 
     private static Properties config(String... exception) {

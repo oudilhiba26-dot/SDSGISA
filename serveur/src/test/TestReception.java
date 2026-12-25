@@ -8,6 +8,7 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -18,6 +19,8 @@ import java.util.function.BooleanSupplier;
 import serveur.ConfigServeur;
 import serveur.EtatSerre;
 import serveur.GestionnaireAlertes;
+import serveur.Historique;
+import serveur.Message;
 import serveur.RecepteurTCP;
 import serveur.RecepteurUDP;
 import serveur.RegistreSerres;
@@ -32,8 +35,10 @@ public class TestReception {
     private static int echecs = 0;
 
     public static void main(String[] args) throws Exception {
+        Historique historique = new Historique(Files.createTempDirectory("test-reception"));
+        historique.ouvrir();
         registre = new RegistreSerres(new GestionnaireAlertes(
-                new ConfigServeur("config/serveur.properties").seuils()));
+                new ConfigServeur("config/serveur.properties").seuils(), historique), historique);
         udp = new RecepteurUDP(0, registre);
         tcp = new RecepteurTCP(0, 10, 1000, registre);
         new Thread(udp).start();
@@ -88,7 +93,7 @@ public class TestReception {
                 + "\"valeur\":35.4,\"message\":\"Valeur hors des seuils\"," + DATE;
         verifier("evenement et doublon recoivent OK",
                 "OK".equals(envoyerTcp(json)) && "OK".equals(envoyerTcp(json)));
-        verifier("le doublon est reconnu", !registre.trouver("S1").estNouveau(json));
+        verifier("le doublon est reconnu", !registre.traiterEvenement(new Message(json)));
     }
 
     /** 100 agents s'identifient en même temps, avec deux messages chacun. */

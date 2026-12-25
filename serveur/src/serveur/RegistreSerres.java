@@ -1,5 +1,6 @@
 package serveur;
 
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -13,51 +14,79 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RegistreSerres {
     private final ConcurrentHashMap<String, EtatSerre> serres = new ConcurrentHashMap<>();
     private final GestionnaireAlertes alertes;
+    private final Historique historique;
 
-    public RegistreSerres(GestionnaireAlertes alertes) {
+    public RegistreSerres(GestionnaireAlertes alertes, Historique historique) {
         this.alertes = alertes;
+        this.historique = historique;
+    }
+
+    /** Retrouve les serres connues avant l'arrêt du serveur. À appeler avant de démarrer les threads. */
+    public void charger() throws IOException {
+        historique.relireSerres(c -> trouverOuCreer(c[0]).identifier(c[1], c[2], Double.parseDouble(c[3])));
+        historique.relireMesures(m -> {
+            EtatSerre serre = trouverOuCreer(m.getSerreId());
+            serre.recevoirMesures(m.getTemperature(), m.getHumiditeAir(), m.getHumiditeSol());
+            serre.restaurerDernierMessage(m.getReception());
+        });
+        // Les agents peuvent renvoyer un événement déjà enregistré avant l'arrêt
+        historique.relireEvenements(e -> trouverOuCreer(e.getSerreId()).estNouveau(e));
     }
 
     /** Traite une mesure reçue par UDP. */
     public void traiterMesure(Message message) {
         // On lit et on vérifie tous les champs AVANT de modifier l'état
-        Double temperature = message.nombreOuNull("temperature");
-        Double humiditeAir = message.nombreOuNull("humiditeAir");
-        Double humiditeSol = message.nombreOuNull("humiditeSol");
-        LocalDateTime date = message.date("timestamp");
+        Mesure m = new Mesure(LocalDateTime.now(), message.date("timestamp"), message.serreId(),
+                message.nombreOuNull("temperature"), message.nombreOuNull("humiditeAir"),
+                message.nombreOuNull("humiditeSol"));
 
-        EtatSerre serre = trouverOuCreer(message.serreId());
-        serre.noterMessageRecu();
-        serre.recevoirMesures(temperature, humiditeAir, humiditeSol);
+        EtatSerre serre = trouverOuCreer(m.getSerreId());
+        serre.noterMessageRecu(m.getReception());
+        serre.recevoirMesures(m.getTemperature(), m.getHumiditeAir(), m.getHumiditeSol());
+        historique.enregistrerMesure(m);
 
-        alertes.verifierMesure(serre.getId(), "temperature", temperature, date);
-        alertes.verifierMesure(serre.getId(), "humiditeAir", humiditeAir, date);
-        alertes.verifierMesure(serre.getId(), "humiditeSol", humiditeSol, date);
+        alertes.verifierMesure(m.getSerreId(), "temperature", m.getTemperature(), m.getDate());
+        alertes.verifierMesure(m.getSerreId(), "humiditeAir", m.getHumiditeAir(), m.getDate());
+        alertes.verifierMesure(m.getSerreId(), "humiditeSol", m.getHumiditeSol(), m.getDate());
     }
 
     /** Traite un événement reçu par TCP. Renvoie false si c'est un doublon, qui est alors ignoré. */
     public boolean traiterEvenement(Message message) {
-        TypeEvenement type = TypeEvenement.lire(message.texte("type"));
+        LocalDateTime reception = LocalDateTime.now();
         LocalDateTime date = message.date("timestamp");
+        String serreId = message.serreId();
+        TypeEvenement type = TypeEvenement.lire(message.texte("type"));
 
         if (type == TypeEvenement.IDENTIFICATION) {
             String nom = message.texte("nom");
             String site = message.texte("site");
             double surface = message.nombre("surface");
-            EtatSerre serre = trouverOuCreer(message.serreId());
-            serre.noterMessageRecu();
-            serre.identifier(nom, site, surface); // répéter une identification est sans effet
-            return serre.estNouveau(message.brut());
+            EtatSerre serre = trouverOuCreer(serreId);
+            serre.noterMessageRecu(reception);
+            if (serre.identifier(nom, site, surface)) {
+                historique.enregistrerSerre(serreId, nom, site, surface);
+            }
+            return enregistrerSiNouveau(serre, reception,
+                    new Evenement(date, serreId, type, null, null, "agent demarre"));
         }
 
         // Un événement configuré concerne la serre entière : il n'a pas de capteur
         String capteur = type == TypeEvenement.EVENEMENT_CONFIGURE ? null : lireCapteur(message);
-        Double valeur = message.nombreOuNull("valeur");
-        EtatSerre serre = trouverOuCreer(message.serreId());
-        serre.noterMessageRecu();
-        boolean nouveau = serre.estNouveau(message.brut());
+        Evenement evenement = new Evenement(date, serreId, type, capteur, message.nombreOuNull("valeur"),
+                message.texte("message"));
+        EtatSerre serre = trouverOuCreer(serreId);
+        serre.noterMessageRecu(reception);
+        boolean nouveau = enregistrerSiNouveau(serre, reception, evenement);
         if (nouveau) {
-            alertes.traiterEvenement(serre.getId(), type, capteur, valeur, date);
+            alertes.traiterEvenement(evenement);
+        }
+        return nouveau;
+    }
+
+    private boolean enregistrerSiNouveau(EtatSerre serre, LocalDateTime reception, Evenement evenement) {
+        boolean nouveau = serre.estNouveau(evenement);
+        if (nouveau) {
+            historique.enregistrerEvenement(reception, evenement);
         }
         return nouveau;
     }

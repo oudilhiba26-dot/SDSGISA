@@ -17,15 +17,21 @@ public class ConfigServeur {
         }
     }
 
-    /** Valeur entière obligatoire, comprise entre min et max. */
-    public int entier(String cle, int min, int max) {
+    /** Texte obligatoire. */
+    public String texte(String cle) {
         String texte = props.getProperty(cle);
         if (texte == null || texte.trim().isEmpty()) {
             throw new IllegalArgumentException("parametre manquant : " + cle);
         }
+        return texte.trim();
+    }
+
+    /** Valeur entière obligatoire, comprise entre min et max. */
+    public int entier(String cle, int min, int max) {
+        String texte = texte(cle);
         int valeur;
         try {
-            valeur = Integer.parseInt(texte.trim());
+            valeur = Integer.parseInt(texte);
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException(cle + " doit etre un nombre entier : " + texte);
         }
