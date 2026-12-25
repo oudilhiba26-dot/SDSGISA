@@ -1,6 +1,7 @@
 SERVEUR CENTRAL - lancement (JDK 11 ou plus recent, aucune bibliotheque)
 
 Etape 1 : reception UDP, reception TCP et etat des serres.
+Etape 2 : seuils configurables, alertes et detection des agents inactifs.
 
 Windows : double-clic sur compiler.bat, puis sur lancer.bat
 
@@ -10,6 +11,7 @@ A la main, dans un terminal ouvert dans ce dossier :
 
 Commandes dans la fenetre du serveur :
   serres    affiche les serres connues et leurs dernieres mesures
+  alertes   affiche les alertes ouvertes et fermees
   quitter   arrete le serveur
 
 Ensuite, lancer les agents dans d'autres fenetres. Il faut fermer ServeurTest avant :
@@ -17,3 +19,6 @@ deux programmes ne peuvent pas ecouter sur les memes ports.
 
 Tests automatiques :
   java -cp out test.TestReception
+  java -cp out test.TestAlertes
+
+Les seuils et le delai d'inactivite se reglent dans config/serveur.properties.
