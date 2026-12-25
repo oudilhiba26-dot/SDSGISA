@@ -24,8 +24,6 @@ Il faut seulement un JDK, version 11 ou plus récente. Pour vérifier : `javac -
 | 2 | `agents` | `sh compiler.sh` (Windows : `compiler.bat`), puis `java -cp out agent.AgentSerre config/serre1.properties` |
 | 3 et 4 | `agents` | La même commande `java`, avec `serre2.properties`, puis `serre3.properties` |
 
-`agents/demo.bat` lance `ServeurTest`, un petit serveur qui sert seulement à tester les agents. Il faut le fermer avant de lancer le vrai serveur, car les deux utilisent les mêmes ports.
-
 ## Utiliser
 
 **Fenêtre du serveur.** Elle affiche les messages reçus. Commandes : `serres`, `alertes`, `interventions`, `historique SERRE_01`, `quitter`.
@@ -91,7 +89,7 @@ Les tests à montrer en démonstration sont dans [docs/scenarios-de-tests.md](do
 
 | Message | Solution |
 |---|---|
-| `port UDP 5000 indisponible` | Un autre serveur ou `ServeurTest` est déjà lancé : le fermer |
+| `port UDP 5000 indisponible` | Un autre serveur est déjà lancé : le fermer |
 | `[TCP] echec` dans un agent | Le serveur n'est pas lancé. L'agent réessaie seul toutes les 3 secondes |
 | `javac` n'est pas reconnu | Installer un JDK et ajouter son dossier `bin` à la variable `PATH` |
 | Une serre reste « pas encore identifiee » | Redémarrer son agent : il s'identifie seulement au démarrage |
