@@ -37,6 +37,10 @@ public interface ServiceSerres extends Remote {
 
     List<Alerte> listerAlertes(String jeton, String serreId, boolean ouvertesSeulement) throws RemoteException;
 
+    /** Les événements envoyés par les agents, selon leur date de réception. */
+    List<Evenement> listerEvenements(String jeton, String serreId, LocalDateTime depuis, LocalDateTime jusqua)
+            throws RemoteException;
+
     List<Intervention> listerInterventions(String jeton, String serreId, EtatIntervention etat)
             throws RemoteException;
 

@@ -32,7 +32,7 @@ public class RegistreSerres {
             serre.restaurerDernierMessage(m.getReception());
         });
         // Les agents peuvent renvoyer un événement déjà enregistré avant l'arrêt
-        historique.relireEvenements(e -> trouverOuCreer(e.getSerreId()).estNouveau(e));
+        historique.parcourirEvenements(null, null, null, e -> trouverOuCreer(e.getSerreId()).estNouveau(e));
     }
 
     /** Traite une mesure reçue par UDP. */
@@ -69,27 +69,27 @@ public class RegistreSerres {
             if (serre.identifier(nom, site, surface)) {
                 historique.enregistrerSerre(serreId, nom, site, surface);
             }
-            return enregistrerSiNouveau(serre, reception,
-                    new Evenement(date, serreId, type, null, null, "agent demarre"));
+            return enregistrerSiNouveau(serre,
+                    new Evenement(reception, date, serreId, type, null, null, "agent demarre"));
         }
 
         // Un événement configuré concerne la serre entière : il n'a pas de capteur
         String capteur = type == TypeEvenement.EVENEMENT_CONFIGURE ? null : lireCapteur(message);
-        Evenement evenement = new Evenement(date, serreId, type, capteur, message.nombreOuNull("valeur"),
-                message.texte("message"));
+        Evenement evenement = new Evenement(reception, date, serreId, type, capteur,
+                message.nombreOuNull("valeur"), message.texte("message"));
         EtatSerre serre = trouverOuCreer(serreId);
         serre.noterMessageRecu(reception);
-        boolean nouveau = enregistrerSiNouveau(serre, reception, evenement);
+        boolean nouveau = enregistrerSiNouveau(serre, evenement);
         if (nouveau) {
             alertes.traiterEvenement(evenement);
         }
         return nouveau;
     }
 
-    private boolean enregistrerSiNouveau(EtatSerre serre, LocalDateTime reception, Evenement evenement) {
+    private boolean enregistrerSiNouveau(EtatSerre serre, Evenement evenement) {
         boolean nouveau = serre.estNouveau(evenement);
         if (nouveau) {
-            historique.enregistrerEvenement(reception, evenement);
+            historique.enregistrerEvenement(evenement);
         }
         return nouveau;
     }

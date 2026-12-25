@@ -105,19 +105,35 @@ public class ServiceSerresImpl implements ServiceSerres {
                 alertesDebutees(serreId, depuis, jusqua).size(), interventionsCreees(serreId, depuis, jusqua).size());
     }
 
-    // ---------- Alertes et interventions ----------
+    // ---------- Alertes, événements et interventions ----------
 
     @Override
     public List<Alerte> listerAlertes(String jeton, String serreId, boolean ouvertesSeulement) {
         utilisateurs.verifier(jeton);
+        verifierFiltre(serreId);
         return alertesDebutees(serreId, null, null).stream()
                 .filter(a -> a.estOuverte() || !ouvertesSeulement)
                 .collect(Collectors.toList());
     }
 
     @Override
+    public List<Evenement> listerEvenements(String jeton, String serreId, LocalDateTime depuis,
+                                            LocalDateTime jusqua) {
+        utilisateurs.verifier(jeton);
+        verifierFiltre(serreId);
+        List<Evenement> evenements = new ArrayList<>();
+        try {
+            historique.parcourirEvenements(serreId, depuis, jusqua, evenements::add);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return evenements;
+    }
+
+    @Override
     public List<Intervention> listerInterventions(String jeton, String serreId, EtatIntervention etat) {
         utilisateurs.verifier(jeton);
+        verifierFiltre(serreId);
         return interventionsCreees(serreId, null, null).stream()
                 .filter(i -> etat == null || i.getEtat() == etat)
                 .collect(Collectors.toList());
@@ -162,6 +178,7 @@ public class ServiceSerresImpl implements ServiceSerres {
         if (type == null) {
             throw new IllegalArgumentException("type d'export obligatoire");
         }
+        verifierFiltre(serreId);
         switch (type) {
             case ALERTES:
                 return historique.csvAlertes(alertesDebutees(serreId, depuis, jusqua));
@@ -199,6 +216,13 @@ public class ServiceSerresImpl implements ServiceSerres {
             throw new NoSuchElementException("serre inconnue : " + serreId);
         }
         return serre;
+    }
+
+    /** Un filtre null veut dire « toutes les serres », mais une serre inconnue est une erreur. */
+    private void verifierFiltre(String serreId) {
+        if (serreId != null) {
+            trouver(serreId);
+        }
     }
 
     private FicheSerre fiche(EtatSerre serre) {

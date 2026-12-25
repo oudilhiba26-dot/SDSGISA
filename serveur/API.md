@@ -50,6 +50,7 @@ Les paramètres après `?` sont tous facultatifs. « Admin » : réservé au rô
 | `GET /api/serres/{id}/mesures?depuis=&jusqua=` | connecté | Mesures d'une période. Sans `depuis` : la dernière heure |
 | `GET /api/serres/{id}/statistiques?depuis=&jusqua=` | connecté | Minimum, maximum, moyenne. Sans dates : tout l'historique |
 | `GET /api/alertes?serre=&ouvertes=true` | connecté | Alertes. Sans `ouvertes=true` : aussi les alertes terminées |
+| `GET /api/evenements?serre=&depuis=&jusqua=` | connecté | Événements envoyés par les agents, selon leur date de réception. Sans `depuis` : la dernière heure |
 | `GET /api/interventions?serre=&etat=` | connecté | Interventions |
 | `POST /api/interventions` | connecté | Crée une intervention. Corps : `serreId`, `description` |
 | `POST /api/interventions/{numero}/affectation` | Admin | Affecte une équipe. Corps : `equipe` |
@@ -64,6 +65,7 @@ Les paramètres après `?` sont tous facultatifs. « Admin » : réservé au rô
 
 - `statut` d'une serre : `NORMAL`, `ALERTE`, `INACTIF`
 - `type` d'une alerte : `SEUIL_DEPASSE`, `CAPTEUR_DEFAILLANT`, `AGENT_INACTIF`
+- `type` d'un événement : `IDENTIFICATION`, `DEPASSEMENT_SEUIL`, `RETOUR_NORMAL`, `CAPTEUR_DEFAILLANT`, `CAPTEUR_REPARE`, `EVENEMENT_CONFIGURE`
 - `etat` d'une intervention, toujours dans cet ordre : `CREEE`, `AFFECTEE`, `EN_COURS`, `CLOTUREE`
 - `role` : `ADMINISTRATEUR`, `TECHNICIEN`
 
@@ -101,6 +103,16 @@ Les paramètres après `?` sont tous facultatifs. « Admin » : réservé au rô
   "message": "valeur 35.3, seuils 10.0 a 35.0", "debut": "2026-12-25T14:18:51", "fin": null}]
 ```
 
+`GET /api/evenements`
+
+```json
+[{"reception": "2026-12-25T14:18:47", "date": "2026-12-25T14:18:47", "serreId": "SERRE_02",
+  "type": "EVENEMENT_CONFIGURE", "capteur": null, "valeur": null,
+  "message": "Ouverture de la porte principale"}]
+```
+
+`reception` est l'heure du serveur, `date` celle de l'agent. Après une coupure du réseau, un événement arrive en retard : sa `date` est alors plus ancienne.
+
 `GET /api/interventions`
 
 ```json
@@ -123,7 +135,7 @@ Une erreur renvoie toujours `{"erreur": "explication"}`, à afficher à l'utilis
 | 400 | Demande incorrecte (champ manquant, date mal écrite, équipe inconnue) |
 | 401 | Pas connecté, ou session expirée : revenir à la page de connexion |
 | 403 | Rôle insuffisant |
-| 404 | Serre, intervention ou adresse inconnue |
+| 404 | Serre (aussi dans un filtre `serre=`), intervention ou adresse inconnue |
 | 405 | Mauvaise méthode HTTP |
 | 409 | Impossible maintenant : équipe déjà occupée, ou étape déjà passée |
 
@@ -132,4 +144,6 @@ Une erreur renvoie toujours `{"erreur": "explication"}`, à afficher à l'utilis
 ## Conseils
 
 - Pour les notifications, redemander `/api/serres` et `/api/alertes?ouvertes=true` toutes les 5 secondes : c'est le rythme des agents.
+- Pour les événements, garder la plus grande `reception` reçue et la donner dans `depuis` à la demande suivante. La borne est incluse : ne pas afficher deux fois un événement déjà reçu.
+- Pour signaler un changement d'état d'une intervention, comparer son `etat` avec celui de la réponse précédente.
 - Le serveur accepte les appels de n'importe quel site (`rest.origineAutorisee=*`). On peut mettre à la place l'adresse exacte de l'interface.

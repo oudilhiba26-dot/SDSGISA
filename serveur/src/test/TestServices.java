@@ -1,6 +1,7 @@
 package test;
 
 import static test.OutilsTest.date;
+import static test.OutilsTest.evenementConfigure;
 import static test.OutilsTest.identification;
 import static test.OutilsTest.mesure;
 import static test.OutilsTest.terminer;
@@ -15,13 +16,16 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.rmi.registry.LocateRegistry;
+import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
 import serveur.AccesRefuseException;
 import serveur.ApiRest;
 import serveur.AuthentificationException;
 import serveur.ConfigServeur;
+import serveur.Evenement;
 import serveur.GestionnaireAlertes;
 import serveur.GestionnaireInterventions;
 import serveur.GestionnaireUtilisateurs;
@@ -76,6 +80,8 @@ public class TestServices {
             connexionEtRoles();
             rechercheRmi();
             statistiquesEtExport();
+            evenements();
+            demandesIncorrectesRmi();
             memeEquipeParRmi();
             connexionRest();
             lectureRest();
@@ -97,6 +103,7 @@ public class TestServices {
         registre.traiterMesure(new Message(mesure("S1", "30.5", 10)));
         registre.traiterMesure(new Message(mesure("S2", "36.0", 0)));
         registre.traiterMesure(new Message(mesure("S2", "null", 5)));
+        registre.traiterEvenement(new Message(evenementConfigure("S2", "Porte ouverte", 20)));
     }
 
     private static void connexionEtRoles() throws Exception {
@@ -138,6 +145,31 @@ public class TestServices {
                         && distant.exporterCsv(admin, TypeExport.MESURES, "S1", date(5), null).split("\n").length == 3
                         && distant.exporterCsv(admin, TypeExport.ALERTES, "S2", null, null).split("\n").length == 3
                         && distant.exporterCsv(admin, TypeExport.INTERVENTIONS, null, null, null).contains("CLOTUREE"));
+    }
+
+    private static void evenements() throws Exception {
+        List<Evenement> tous = distant.listerEvenements(technicien, null, null, null);
+        verifier("RMI : evenements des agents, avec leur date et leur date de reception", tous.size() == 2
+                && tous.get(1).getMessage().equals("Porte ouverte") && tous.get(1).getDate().equals(date(20))
+                && distant.listerEvenements(admin, "S2", null, null).size() == 1
+                && distant.listerEvenements(admin, null, LocalDateTime.now().plusMinutes(1), null).isEmpty());
+        verifier("REST : evenements recents d'une serre", appeler("GET", "/api/evenements?serre=S2", technicien, null).body()
+                .endsWith(",\"date\":\"2026-12-25T10:30:20\",\"serreId\":\"S2\",\"type\":\"EVENEMENT_CONFIGURE\","
+                        + "\"capteur\":null,\"valeur\":null,\"message\":\"Porte ouverte\"}]"));
+        verifier("REST : 401 sans connexion", statut("GET", "/api/evenements", null) == 401);
+    }
+
+    private static void demandesIncorrectesRmi() throws Exception {
+        verifier("RMI : intervention sans serre ou sans description refusee avec une explication",
+                lance(IllegalArgumentException.class, () -> distant.creerIntervention(admin, null, "x"))
+                        && lance(IllegalArgumentException.class, () -> distant.creerIntervention(admin, "S1", null)));
+        verifier("RMI : serre inconnue, la meme erreur pour tous les services",
+                lance(NoSuchElementException.class, () -> distant.creerIntervention(admin, "XX", "x"))
+                        && lance(NoSuchElementException.class, () -> distant.listerAlertes(admin, "XX", false))
+                        && lance(NoSuchElementException.class, () -> distant.listerInterventions(admin, "XX", null))
+                        && lance(NoSuchElementException.class, () -> distant.listerEvenements(admin, "XX", null, null))
+                        && lance(NoSuchElementException.class,
+                                () -> distant.exporterCsv(admin, TypeExport.MESURES, "XX", null, null)));
     }
 
     private static void memeEquipeParRmi() throws Exception {
@@ -211,7 +243,10 @@ public class TestServices {
     private static void erreursRest() throws Exception {
         verifier("REST : 404 adresse, serre et intervention inconnues", statut("GET", "/api/rien", admin) == 404
                 && statut("GET", "/api/serres/INCONNUE", admin) == 404
-                && statut("POST", "/api/interventions/999/cloture", admin) == 404);
+                && statut("POST", "/api/interventions/999/cloture", admin) == 404
+                && statut("GET", "/api/alertes?serre=INCONNUE", admin) == 404
+                && appeler("POST", "/api/interventions", admin,
+                        "{\"serreId\":\"INCONNUE\",\"description\":\"x\"}").statusCode() == 404);
         verifier("REST : 400 demande incorrecte, 405 mauvaise methode",
                 appeler("POST", "/api/interventions", admin, "{oups").statusCode() == 400
                         && statut("GET", "/api/serres/S1/mesures?depuis=hier", admin) == 400

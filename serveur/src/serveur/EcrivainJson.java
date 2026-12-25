@@ -65,6 +65,15 @@ class EcrivainJson {
             c.put("message", a.getMessage());
             c.put("debut", a.getDebut());
             c.put("fin", a.getFin());
+        } else if (objet instanceof Evenement) {
+            Evenement e = (Evenement) objet;
+            c.put("reception", e.getReception());
+            c.put("date", e.getDate());
+            c.put("serreId", e.getSerreId());
+            c.put("type", e.getType());
+            c.put("capteur", e.getCapteur());
+            c.put("valeur", e.getValeur());
+            c.put("message", e.getMessage());
         } else if (objet instanceof Intervention) {
             Intervention i = (Intervention) objet;
             c.put("numero", i.getNumero());

@@ -66,8 +66,8 @@ public class Historique {
         mesures.ecrire(champs(m));
     }
 
-    public void enregistrerEvenement(LocalDateTime reception, Evenement e) {
-        evenements.ecrire(texte(reception), texte(e.getDate()), e.getSerreId(), e.getType(),
+    public void enregistrerEvenement(Evenement e) {
+        evenements.ecrire(texte(e.getReception()), texte(e.getDate()), e.getSerreId(), e.getType(),
                 e.getCapteur(), e.getValeur(), e.getMessage());
     }
 
@@ -156,9 +156,19 @@ public class Historique {
         });
     }
 
-    public void relireEvenements(Consumer<Evenement> action) throws IOException {
-        evenements.parcourir(c -> action.accept(new Evenement(LocalDateTime.parse(c[1]), c[2],
-                TypeEvenement.valueOf(c[3]), vide(c[4]), nombre(c[5]), c[6])));
+    /**
+     * Comme parcourirMesures, mais les dates sont celles de la RÉCEPTION : un événement retardé
+     * par une coupure n'est pas oublié par une interface qui demande seulement les nouveaux.
+     */
+    public void parcourirEvenements(String serreId, LocalDateTime depuis, LocalDateTime jusqua,
+                                    Consumer<Evenement> action) throws IOException {
+        evenements.parcourir(c -> {
+            LocalDateTime reception = LocalDateTime.parse(c[0]);
+            if ((serreId == null || c[2].equals(serreId)) && Heure.estEntre(reception, depuis, jusqua)) {
+                action.accept(new Evenement(reception, LocalDateTime.parse(c[1]), c[2],
+                        TypeEvenement.valueOf(c[3]), vide(c[4]), nombre(c[5]), c[6]));
+            }
+        });
     }
 
     /** Renvoie chaque alerte une seule fois, dans son dernier état. */

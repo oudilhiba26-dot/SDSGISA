@@ -22,7 +22,7 @@ import java.util.regex.Pattern;
 public class ApiRest {
     private static final String CSV = "text/csv";
     private static final String JSON = "application/json";
-    /** Sans dates, on renvoie la dernière heure de mesures : assez pour un graphique, sans tout envoyer. */
+    /** Sans dates, on renvoie la dernière heure de mesures ou d'événements : assez pour un graphique, sans tout envoyer. */
     private static final int HEURES_PAR_DEFAUT = 1;
 
     /** Ce qu'il faut faire pour une adresse. Un résultat null donne une réponse vide. */
@@ -75,19 +75,15 @@ public class ApiRest {
         ajouter("GET", "/api/serres", r -> service.listerSerres(r.jeton(), r.parametre("id"), r.parametre("site"),
                 r.choix("statut", StatutSerre.class)));
         ajouter("GET", "/api/serres/{}", r -> service.consulterSerre(r.jeton(), r.variable()));
-        ajouter("GET", "/api/serres/{}/mesures", r -> {
-            LocalDateTime depuis = r.date("depuis");
-            LocalDateTime jusqua = r.date("jusqua");
-            if (depuis == null) {
-                depuis = (jusqua == null ? LocalDateTime.now() : jusqua).minusHours(HEURES_PAR_DEFAUT);
-            }
-            return service.listerMesures(r.jeton(), r.variable(), depuis, jusqua);
-        });
+        ajouter("GET", "/api/serres/{}/mesures", r ->
+                service.listerMesures(r.jeton(), r.variable(), depuisOuDefaut(r), r.date("jusqua")));
         ajouter("GET", "/api/serres/{}/statistiques", r ->
                 service.calculerStatistiques(r.jeton(), r.variable(), r.date("depuis"), r.date("jusqua")));
 
         ajouter("GET", "/api/alertes", r -> service.listerAlertes(r.jeton(), r.parametre("serre"),
                 "true".equals(r.parametre("ouvertes"))));
+        ajouter("GET", "/api/evenements", r ->
+                service.listerEvenements(r.jeton(), r.parametre("serre"), depuisOuDefaut(r), r.date("jusqua")));
 
         ajouter("GET", "/api/interventions", r -> service.listerInterventions(r.jeton(), r.parametre("serre"),
                 r.choix("etat", EtatIntervention.class)));
@@ -117,6 +113,14 @@ public class ApiRest {
 
     private void ajouter(String methode, String adresse, Action action) {
         routes.add(new Route(methode, adresse, 200, JSON, action));
+    }
+
+    private static LocalDateTime depuisOuDefaut(Requete r) {
+        if (r.date("depuis") != null) {
+            return r.date("depuis");
+        }
+        LocalDateTime fin = r.date("jusqua") == null ? LocalDateTime.now() : r.date("jusqua");
+        return fin.minusHours(HEURES_PAR_DEFAUT);
     }
 
     public void demarrer() {

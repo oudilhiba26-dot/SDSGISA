@@ -16,8 +16,8 @@ import java.util.TreeMap;
  * synchronized pour que « vérifier que l'équipe est libre » et « l'affecter » forment
  * une seule opération : le deuxième responsable reçoit un refus.
  *
- * Une demande impossible lance IllegalArgumentException (serre ou équipe inconnue),
- * NoSuchElementException (intervention inconnue) ou IllegalStateException (équipe occupée, étape déjà passée).
+ * Une demande impossible lance IllegalArgumentException (champ vide, équipe inconnue), NoSuchElementException
+ * (serre ou intervention inconnue) ou IllegalStateException (équipe occupée, étape déjà passée).
  */
 public class GestionnaireInterventions {
     private final List<String> equipes;
@@ -43,11 +43,11 @@ public class GestionnaireInterventions {
     }
 
     public synchronized Intervention creer(String serreId, String description) {
-        if (registre.trouver(serreId) == null) {
-            throw new IllegalArgumentException("serre inconnue : " + serreId);
+        if (serreId == null || description == null || description.trim().isEmpty()) {
+            throw new IllegalArgumentException("la serre et la description sont obligatoires");
         }
-        if (description.trim().isEmpty()) {
-            throw new IllegalArgumentException("la description est obligatoire");
+        if (registre.trouver(serreId) == null) {
+            throw new NoSuchElementException("serre inconnue : " + serreId);
         }
         LocalDateTime date = LocalDateTime.now();
         return enregistrer(new Intervention(++dernierNumero, serreId, description.trim(),
