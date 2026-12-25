@@ -7,16 +7,20 @@ import java.util.Scanner;
 
 /** Les commandes tapées dans la fenêtre du serveur, et l'affichage de leurs résultats. */
 public class Console {
-    private static final String AIDE = "Commandes : serres, alertes, historique SERRE_01, quitter";
+    private static final String AIDE = "Commandes : serres, alertes, historique SERRE_01, interventions, "
+            + "creer SERRE_01 description, affecter 1 EQUIPE_1, prendre 1, cloturer 1, quitter";
     private static final int MESURES_AFFICHEES = 10;
 
     private final RegistreSerres registre;
     private final GestionnaireAlertes alertes;
+    private final GestionnaireInterventions interventions;
     private final Historique historique;
 
-    public Console(RegistreSerres registre, GestionnaireAlertes alertes, Historique historique) {
+    public Console(RegistreSerres registre, GestionnaireAlertes alertes, GestionnaireInterventions interventions,
+                   Historique historique) {
         this.registre = registre;
         this.alertes = alertes;
+        this.interventions = interventions;
         this.historique = historique;
     }
 
@@ -25,26 +29,59 @@ public class Console {
         System.out.println(AIDE);
         Scanner clavier = new Scanner(System.in);
         while (clavier.hasNextLine()) {
-            String[] mots = clavier.nextLine().trim().split("\\s+");
-            switch (mots[0].toLowerCase()) {
-                case "":
-                    break;
-                case "serres":
-                    afficherSerres();
-                    break;
-                case "alertes":
-                    afficherAlertes();
-                    break;
-                case "historique":
-                    afficherHistorique(mots.length > 1 ? mots[1] : "");
-                    break;
-                case "quitter":
-                    return true;
-                default:
-                    System.out.println(AIDE);
+            // Au plus 3 morceaux : la commande, son premier argument, puis tout le reste
+            String[] mots = clavier.nextLine().trim().split("\\s+", 3);
+            if (mots[0].equalsIgnoreCase("quitter")) {
+                return true;
+            }
+            try {
+                executer(mots[0].toLowerCase(), mots.length > 1 ? mots[1] : "", mots.length > 2 ? mots[2] : "");
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                System.out.println("Refuse : " + e.getMessage());
             }
         }
         return false;
+    }
+
+    private void executer(String commande, String argument, String reste) {
+        switch (commande) {
+            case "":
+                break;
+            case "serres":
+                afficherSerres();
+                break;
+            case "alertes":
+                afficherAlertes();
+                break;
+            case "historique":
+                afficherHistorique(argument);
+                break;
+            case "interventions":
+                afficherInterventions();
+                break;
+            case "creer":
+                interventions.creer(argument, reste);
+                break;
+            case "affecter":
+                interventions.affecter(numero(argument), reste);
+                break;
+            case "prendre":
+                interventions.prendreEnCharge(numero(argument));
+                break;
+            case "cloturer":
+                interventions.cloturer(numero(argument));
+                break;
+            default:
+                System.out.println(AIDE);
+        }
+    }
+
+    private static int numero(String texte) {
+        try {
+            return Integer.parseInt(texte);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("numero d'intervention attendu : " + texte);
+        }
     }
 
     private void afficherSerres() {
@@ -60,6 +97,15 @@ public class Console {
         System.out.println("--- " + liste.size() + " alerte(s) ---");
         for (Alerte alerte : liste) {
             System.out.println(alerte);
+        }
+    }
+
+    private void afficherInterventions() {
+        List<Intervention> liste = interventions.lister();
+        System.out.println("--- " + liste.size() + " intervention(s), equipes libres : "
+                + interventions.equipesLibres() + " ---");
+        for (Intervention intervention : liste) {
+            System.out.println(intervention);
         }
     }
 
