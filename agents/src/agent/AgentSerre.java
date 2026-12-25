@@ -34,7 +34,9 @@ public class AgentSerre {
                 new EmetteurUDP(serre, hote, config.entier("serveur.portUDP", 1, 65535),
                         config.entier("envoi.periodeMs", 1, PERIODE_MAX_MS)), "udp");
         Thread tcp = new Thread(
-                new EmetteurTCP(serre, hote, config.entier("serveur.portTCP", 1, 65535)), "tcp");
+                new EmetteurTCP(serre, hote, config.entier("serveur.portTCP", 1, 65535),
+                        config.entier("tcp.delaiMs", 1, PERIODE_MAX_MS),
+                        config.entier("tcp.nouvelEssaiSecondes", 1, 3600)), "tcp");
         ScheduledExecutorService minuterie = Executors.newSingleThreadScheduledExecutor();
 
         serre.appliquerScenario(config.texte("scenario", "NORMAL"));

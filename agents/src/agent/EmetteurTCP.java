@@ -14,17 +14,18 @@ import java.nio.charset.StandardCharsets;
  * Si le serveur refuse le message, il l'abandonne et passe au suivant.
  */
 public class EmetteurTCP implements Runnable {
-    private static final int DELAI_MAX_MS = 3000;
-    private static final int ATTENTE_AVANT_NOUVEL_ESSAI_MS = 3000;
-
     private final Serre serre;
     private final String hote;
     private final int port;
+    private final int delaiMs;
+    private final int nouvelEssaiSecondes;
 
-    public EmetteurTCP(Serre serre, String hote, int port) {
+    public EmetteurTCP(Serre serre, String hote, int port, int delaiMs, int nouvelEssaiSecondes) {
         this.serre = serre;
         this.hote = hote;
         this.port = port;
+        this.delaiMs = delaiMs;
+        this.nouvelEssaiSecondes = nouvelEssaiSecondes;
     }
 
     @Override
@@ -53,18 +54,19 @@ public class EmetteurTCP implements Runnable {
                     }
                     return;
                 } catch (IOException e) {
-                    System.out.println("[TCP] echec (" + e.getMessage() + "), nouvel essai dans 3 s");
+                    System.out.println("[TCP] echec (" + e.getMessage() + "), nouvel essai dans "
+                            + nouvelEssaiSecondes + " s");
                 }
             }
-            Thread.sleep(ATTENTE_AVANT_NOUVEL_ESSAI_MS);
+            Thread.sleep(nouvelEssaiSecondes * 1000L);
         }
     }
 
     /** Une connexion par message : se connecter, envoyer une ligne, lire la réponse, fermer. */
     private String envoyer(String json) throws IOException {
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(hote, port), DELAI_MAX_MS);
-            socket.setSoTimeout(DELAI_MAX_MS);
+            socket.connect(new InetSocketAddress(hote, port), delaiMs);
+            socket.setSoTimeout(delaiMs);
 
             PrintWriter sortie = new PrintWriter(
                     new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));

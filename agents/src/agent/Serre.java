@@ -49,7 +49,8 @@ public class Serre {
                 config.decimal(nom + ".normale"),
                 config.decimal(nom + ".variation"),
                 seuilMin,
-                seuilMax);
+                seuilMax,
+                config.decimal("alerte.margeRetour"));
     }
 
     public List<Capteur> capteurs() {
