@@ -49,7 +49,7 @@ Il faut seulement un JDK, version 11 ou plus récente. Pour vérifier : `javac -
 ## Configurer
 
 - **Serveur** : `serveur/config/serveur.properties` (ports, seuils, délai d'inactivité, équipes, comptes initiaux, durée d'une session).
-- **Agents** : un fichier par serre dans `agents/config`. Pour ajouter une serre, copier un fichier, changer `serre.id`, puis lancer un agent avec ce fichier. Chaque identifiant doit être unique.
+- **Agents** : un fichier par serre dans `agents/config`. Pour ajouter une serre, copier un fichier, changer `serre.id`, puis lancer un agent avec ce fichier. Chaque identifiant doit être unique. Les scénarios sont aussi dans ces fichiers : `scenario.CANICULE.temperature=42` fixe la température visée en canicule. Pour ajouter un scénario, il suffit d'ajouter une ligne avec un nouveau nom.
 - **Plusieurs ordinateurs** : mettre l'adresse IP du serveur dans `serveur.hote` pour chaque agent et dans `rmi.hote` pour le serveur.
 - **Seuils** : ceux du serveur décident. Si un agent a d'autres seuils, ses événements sont gardés dans l'historique mais n'ouvrent pas d'alerte.
 
