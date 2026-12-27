@@ -1,35 +1,42 @@
 package serveur.traitement;
 
 import java.time.LocalDateTime;
+import serveur.commun.Heure;
+import serveur.commun.Serre;
 
-/**
- * THREAD DE SURVEILLANCE : lancé à intervalle régulier par une minuterie,
- * il repère les agents silencieux et ceux qui sont revenus.
- */
+/** THREAD DE SURVEILLANCE : toutes les secondes, il cherche les agents qui n'envoient plus rien. */
 public class SurveillantAgents implements Runnable {
     private final RegistreSerres registre;
     private final GestionnaireAlertes alertes;
-    private final int delaiMs;
+    private final int delaiSecondes;
 
-    public SurveillantAgents(RegistreSerres registre, GestionnaireAlertes alertes, int delaiMs) {
+    /** delaiSecondes : durée de silence après laquelle un agent est déclaré inactif. */
+    public SurveillantAgents(RegistreSerres registre, GestionnaireAlertes alertes, int delaiSecondes) {
         this.registre = registre;
         this.alertes = alertes;
-        this.delaiMs = delaiMs;
+        this.delaiSecondes = delaiSecondes;
     }
 
     @Override
     public void run() {
         try {
-            for (EtatSerre serre : registre.lister()) {
-                boolean inactif = serre.silenceMs() > delaiMs;
-                // Après un redémarrage, on attend un vrai message avant de déclarer l'agent actif
-                if (inactif || serre.estVueDepuisDemarrage()) {
-                    alertes.signalerActivite(serre.getId(), inactif, LocalDateTime.now());
-                }
+            Thread.sleep(delaiSecondes * 1000L); // au démarrage, on laisse aux agents le temps d'envoyer un message
+            while (true) {
+                verifier();
+                Thread.sleep(1000);
             }
-        } catch (RuntimeException e) {
-            // Sans ce catch, la minuterie arrêterait la surveillance à la première erreur
-            System.out.println("[SURVEILLANCE] erreur : " + e);
+        } catch (InterruptedException e) {
+            System.out.println("[SURVEILLANCE] arretee");
+        }
+    }
+
+    /** L'alerte sera fermée par RegistreSerres au prochain message de l'agent. */
+    public void verifier() {
+        LocalDateTime limite = Heure.maintenant().minusSeconds(delaiSecondes);
+        for (Serre serre : registre.lister()) {
+            if (serre.getDernierMessage() == null || serre.getDernierMessage().isBefore(limite)) {
+                alertes.signalerInactif(serre.getId());
+            }
         }
     }
 }

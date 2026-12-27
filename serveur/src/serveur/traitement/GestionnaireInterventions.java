@@ -1,6 +1,5 @@
 package serveur.traitement;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -8,6 +7,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.TreeMap;
 import serveur.commun.EtatIntervention;
+import serveur.commun.Heure;
 import serveur.commun.Intervention;
 import serveur.stockage.Historique;
 
@@ -18,28 +18,20 @@ import serveur.stockage.Historique;
  * Deux responsables peuvent choisir la même équipe au même instant. Les méthodes sont
  * synchronized pour que « vérifier que l'équipe est libre » et « l'affecter » forment
  * une seule opération : le deuxième responsable reçoit un refus.
- *
- * Une demande impossible lance IllegalArgumentException (champ vide, équipe inconnue), NoSuchElementException
- * (serre ou intervention inconnue) ou IllegalStateException (équipe occupée, étape déjà passée).
  */
 public class GestionnaireInterventions {
     private final List<String> equipes;
     private final RegistreSerres registre;
     private final Historique historique;
-
-    /** Toutes les interventions, par numéro, dans leur état actuel. */
-    private final Map<Integer, Intervention> interventions = new TreeMap<>();
+    private final Map<Integer, Intervention> interventions = new TreeMap<>(); // par numéro
     private int dernierNumero = 0;
 
+    /** Relit l'historique : une équipe occupée avant l'arrêt du serveur le reste. */
     public GestionnaireInterventions(List<String> equipes, RegistreSerres registre, Historique historique) {
         this.equipes = equipes;
         this.registre = registre;
         this.historique = historique;
-    }
-
-    /** Retrouve les interventions d'avant l'arrêt du serveur : une équipe occupée le reste. */
-    public synchronized void charger() throws IOException {
-        for (Intervention i : historique.relireInterventions()) {
+        for (Intervention i : historique.lireInterventions()) {
             interventions.put(i.getNumero(), i);
             dernierNumero = Math.max(dernierNumero, i.getNumero());
         }
@@ -49,11 +41,12 @@ public class GestionnaireInterventions {
         if (serreId == null || description == null || description.trim().isEmpty()) {
             throw new IllegalArgumentException("la serre et la description sont obligatoires");
         }
-        if (registre.trouver(serreId) == null) {
+        if (!registre.existe(serreId)) {
             throw new NoSuchElementException("serre inconnue : " + serreId);
         }
-        LocalDateTime date = LocalDateTime.now();
-        return enregistrer(new Intervention(++dernierNumero, serreId, description.trim(),
+        dernierNumero++;
+        LocalDateTime date = Heure.maintenant();
+        return enregistrer(new Intervention(dernierNumero, serreId, description.trim(),
                 EtatIntervention.CREEE, null, date, date));
     }
 
@@ -61,22 +54,22 @@ public class GestionnaireInterventions {
         if (!equipes.contains(equipe)) {
             throw new IllegalArgumentException("equipe inconnue : " + equipe);
         }
-        Intervention demande = trouver(numero, EtatIntervention.CREEE);
+        Intervention i = trouver(numero, EtatIntervention.CREEE);
         if (!equipesLibres().contains(equipe)) {
             throw new IllegalStateException(equipe + " est deja occupee par une autre intervention");
         }
-        return enregistrer(demande.passerA(EtatIntervention.AFFECTEE, equipe, LocalDateTime.now()));
+        return enregistrer(i.passerA(EtatIntervention.AFFECTEE, equipe));
     }
 
     public synchronized Intervention prendreEnCharge(int numero) {
         Intervention i = trouver(numero, EtatIntervention.AFFECTEE);
-        return enregistrer(i.passerA(EtatIntervention.EN_COURS, i.getEquipe(), LocalDateTime.now()));
+        return enregistrer(i.passerA(EtatIntervention.EN_COURS, i.getEquipe()));
     }
 
     /** L'équipe redevient libre. */
     public synchronized Intervention cloturer(int numero) {
         Intervention i = trouver(numero, EtatIntervention.EN_COURS);
-        return enregistrer(i.passerA(EtatIntervention.CLOTUREE, i.getEquipe(), LocalDateTime.now()));
+        return enregistrer(i.passerA(EtatIntervention.CLOTUREE, i.getEquipe()));
     }
 
     /** Renvoie l'intervention, à condition qu'elle soit à l'étape attendue. */
@@ -109,7 +102,7 @@ public class GestionnaireInterventions {
         return libres;
     }
 
-    /** Renvoie une copie, comme GestionnaireAlertes.lister(). */
+    /** Renvoie une copie de la liste, comme GestionnaireAlertes. */
     public synchronized List<Intervention> lister() {
         return new ArrayList<>(interventions.values());
     }

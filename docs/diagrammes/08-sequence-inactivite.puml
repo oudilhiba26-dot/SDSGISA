@@ -3,20 +3,23 @@
 hide footbox
 participant "Agent" as a
 participant ":RecepteurUDP" as u
+participant ":RegistreSerres" as r
 participant ":SurveillantAgents" as s
-participant ":EtatSerre" as e
 participant ":GestionnaireAlertes" as g
 a ->> u : mesure
-u -> e : noterMessageRecu(heure)\n(par RegistreSerres)
+u -> r : traiterMesure(message)
+r -> r : noter l'heure du dernier message
 note over a : coupure réseau
 loop toutes les secondes
-  s -> e : silenceMs()
-  e --> s : durée du silence
-  s -> g : signalerActivite(id, silence > 15 s, date)
+  s -> r : lister()
+  r --> s : serres, avec leur dernier message
+  opt silence de plus de 15 s
+    s -> g : signalerInactif(id)
+  end
 end
-note right of g : après 15 s :\nalerte AGENT_INACTIF ouverte,\nstatut INACTIF
+note right of g : alerte AGENT_INACTIF ouverte,\nstatut INACTIF
 a ->> u : mesure (réseau revenu)
-u -> e : noterMessageRecu(heure)
-s -> g : signalerActivite(id, false, date)\n(au contrôle suivant)
+u -> r : traiterMesure(message)
+r -> g : signalerActif(id, date)
 note right of g : alerte fermée
 @enduml

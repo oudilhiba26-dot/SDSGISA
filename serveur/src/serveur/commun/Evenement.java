@@ -2,22 +2,17 @@ package serveur.commun;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
-/** Un événement reçu par TCP. capteur et valeur peuvent être null. */
-public class Evenement implements Exportable, Serializable {
-    private static final long serialVersionUID = 1L;
-
-    private final LocalDateTime reception;
-    private final LocalDateTime date;
+/** Un événement envoyé par un agent en TCP. capteur et valeur peuvent être null. */
+public class Evenement implements ObjetJson, Serializable {
+    private final LocalDateTime reception; // heure du serveur
+    private final LocalDateTime date;      // heure de l'agent, plus ancienne après une coupure
     private final String serreId;
     private final TypeEvenement type;
     private final String capteur;
     private final Double valeur;
     private final String message;
 
-    /** reception : heure du serveur ; date : heure écrite par l'agent, plus ancienne après une coupure. */
     public Evenement(LocalDateTime reception, LocalDateTime date, String serreId, TypeEvenement type,
                      String capteur, Double valeur, String message) {
         this.reception = reception;
@@ -29,13 +24,9 @@ public class Evenement implements Exportable, Serializable {
         this.message = message;
     }
 
-    /** Deux événements d'une même serre avec la même clé sont le même événement, envoyé deux fois. */
-    public String cle() {
-        return date + "/" + type + "/" + capteur + "/" + valeur + "/" + message;
-    }
-
-    public LocalDateTime getReception() {
-        return reception;
+    /** Deux événements avec la même clé sont le même événement, envoyé deux fois. */
+    public String getCle() {
+        return Csv.ligne(date, serreId, type, capteur, valeur, message);
     }
 
     public LocalDateTime getDate() {
@@ -46,10 +37,6 @@ public class Evenement implements Exportable, Serializable {
         return serreId;
     }
 
-    public TypeEvenement getType() {
-        return type;
-    }
-
     public String getCapteur() {
         return capteur;
     }
@@ -58,20 +45,13 @@ public class Evenement implements Exportable, Serializable {
         return valeur;
     }
 
-    public String getMessage() {
-        return message;
+    @Override
+    public String toJson() {
+        return Json.objet("reception", reception, "date", date, "serreId", serreId, "type", type,
+                "capteur", capteur, "valeur", valeur, "message", message);
     }
 
-    @Override
-    public Map<String, Object> champs() {
-        Map<String, Object> champs = new LinkedHashMap<>();
-        champs.put("reception", reception);
-        champs.put("date", date);
-        champs.put("serreId", serreId);
-        champs.put("type", type);
-        champs.put("capteur", capteur);
-        champs.put("valeur", valeur);
-        champs.put("message", message);
-        return champs;
+    public String toCsv() {
+        return Csv.ligne(reception, date, serreId, type, capteur, valeur, message);
     }
 }

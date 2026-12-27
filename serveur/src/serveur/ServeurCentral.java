@@ -1,24 +1,20 @@
 package serveur;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Paths;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
+import java.rmi.Naming;
+import java.rmi.registry.LocateRegistry;
 import serveur.acces.ApiRest;
 import serveur.acces.RecepteurTCP;
 import serveur.acces.RecepteurUDP;
-import serveur.acces.ServeurRmi;
-import serveur.services.ServiceSerresImpl;
+import serveur.commun.ServiceSerres;
 import serveur.stockage.Historique;
 import serveur.traitement.GestionnaireAlertes;
 import serveur.traitement.GestionnaireInterventions;
 import serveur.traitement.GestionnaireUtilisateurs;
 import serveur.traitement.RegistreSerres;
+import serveur.traitement.ServiceSerresImpl;
 import serveur.traitement.SurveillantAgents;
 
-/** Point d'entrée : lit la configuration, démarre les threads, puis les arrête proprement. */
+/** Point d'entrée du serveur : lit la configuration, crée les objets, puis démarre les threads. */
 public class ServeurCentral {
 
     public static void main(String[] args) {
@@ -26,110 +22,39 @@ public class ServeurCentral {
             System.out.println("Utilisation : java -cp out serveur.ServeurCentral config/serveur.properties");
             return;
         }
-        ConfigServeur config;
         try {
-            config = new ConfigServeur(args[0]);
-        } catch (IOException e) {
-            System.out.println("Impossible de lire le fichier " + args[0]);
-            return;
-        }
-        try {
-            demarrer(config);
-            return;
-        } catch (IllegalArgumentException e) {
-            System.out.println("Configuration invalide : " + e.getMessage());
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (IOException | UncheckedIOException e) {
+            demarrer(new ConfigServeur(args[0]));
+        } catch (Exception e) {
+            // Le plus souvent : un port déjà utilisé par un autre serveur, ou une erreur dans la configuration
             System.out.println("Demarrage impossible : " + e.getMessage());
+            System.exit(1);
         }
-        System.exit(1); // libère les ports déjà ouverts
     }
 
-    private static void demarrer(ConfigServeur config) throws IOException, InterruptedException {
-        // 1. Les objets partagés par tous les threads
-        Historique historique = new Historique(Paths.get(config.texte("historique.dossier")));
-        GestionnaireAlertes alertes = new GestionnaireAlertes(config.seuils(), historique);
+    private static void demarrer(ConfigServeur config) throws Exception {
+        // 1. Les objets partagés par tous les threads. Ils relisent l'historique
+        Historique historique = new Historique(config.texte("historique.dossier"));
+        GestionnaireAlertes alertes = new GestionnaireAlertes(config, historique);
         RegistreSerres registre = new RegistreSerres(alertes, historique);
         GestionnaireInterventions interventions =
                 new GestionnaireInterventions(config.liste("interventions.equipes"), registre, historique);
         GestionnaireUtilisateurs utilisateurs = new GestionnaireUtilisateurs(
-                config.entier("utilisateurs.dureeSessionMinutes", 1, 100_000), historique);
-        ServiceSerresImpl service =
+                config.liste("utilisateurs.initiaux"), config.entier("utilisateurs.dureeSessionMinutes"), historique);
+
+        // 2. Les threads qui parlent avec les agents, et celui qui surveille leur silence
+        new Thread(new RecepteurUDP(config.entier("serveur.portUDP"), registre)).start();
+        new Thread(new RecepteurTCP(config.entier("serveur.portTCP"), registre)).start();
+        new Thread(new SurveillantAgents(registre, alertes, config.entier("inactivite.delaiSecondes"))).start();
+
+        // 3. Les services pour les utilisateurs : le même objet pour RMI et pour REST
+        System.setProperty("java.rmi.server.hostname", config.texte("rmi.hote"));
+        ServiceSerres service =
                 new ServiceSerresImpl(registre, alertes, interventions, utilisateurs, historique);
-        SurveillantAgents surveillant =
-                new SurveillantAgents(registre, alertes, config.entier("inactivite.delaiMs", 1, 86_400_000));
-        int verificationMs = config.entier("inactivite.verificationMs", 1, 60000);
+        LocateRegistry.createRegistry(config.entier("rmi.port"));
+        Naming.rebind("rmi://localhost:" + config.entier("rmi.port") + "/" + ServiceSerres.NOM, service);
+        new ApiRest(config.entier("rest.port"), service).demarrer();
 
-        // 2. Les ports. Une fois ouverts, on est sûr qu'aucun autre serveur n'utilise les fichiers
-        int portUdp = port(config, "serveur.portUDP");
-        int portTcp = port(config, "serveur.portTCP");
-        int portRmi = port(config, "rmi.port");
-        int portRest = port(config, "rest.port");
-        RecepteurUDP udp = ouvrir("UDP " + portUdp, () -> new RecepteurUDP(portUdp, registre));
-        RecepteurTCP tcp = ouvrir("TCP " + portTcp, () -> new RecepteurTCP(portTcp,
-                config.entier("tcp.delaiLectureMs", 1, 60000), registre));
-        ServeurRmi rmi = ouvrir("RMI " + portRmi, () -> new ServeurRmi(portRmi, config.texte("rmi.hote")));
-        ApiRest rest = ouvrir("REST " + portRest, () -> new ApiRest(portRest,
-                config.entier("rest.nombreThreads", 1, 1000), config.texte("rest.origineAutorisee"), service));
-
-        // 3. L'historique, relu avant de démarrer les threads pour partir d'un état complet
-        try {
-            historique.ouvrir();
-            registre.charger();
-            alertes.charger();
-            interventions.charger();
-            utilisateurs.charger(config.liste("utilisateurs.initiaux"));
-        } catch (IOException e) {
-            throw new IOException("historique illisible : " + e, e);
-        }
-        System.out.println("Historique relu : " + registre.lister().size() + " serre(s), "
-                + alertes.lister().size() + " alerte(s), "
-                + interventions.lister().size() + " intervention(s)");
-
-        // 4. Les threads
-        Thread threadUdp = new Thread(udp, "reception-udp");
-        Thread threadTcp = new Thread(tcp, "reception-tcp");
-        threadUdp.start();
-        threadTcp.start();
-        // Une minuterie lance la vérification des agents à intervalle régulier, dans son propre thread
-        ScheduledExecutorService minuterie = Executors.newSingleThreadScheduledExecutor();
-        minuterie.scheduleAtFixedRate(surveillant, verificationMs, verificationMs, TimeUnit.MILLISECONDS);
-        rmi.demarrer(service);
-        rest.demarrer();
-        System.out.println("Serveur central demarre : UDP " + portUdp + ", TCP " + portTcp
-                + ", RMI " + portRmi + ", REST " + portRest);
-
-        if (new Console(registre, alertes, interventions, historique).ecouter()) {
-            rest.arreter();
-            rmi.arreter();
-            minuterie.shutdown();
-            udp.arreter();
-            tcp.arreter();
-            // On attend la fin des threads avant de fermer les fichiers, pour ne rien perdre
-            threadUdp.join();
-            threadTcp.join();
-            minuterie.awaitTermination(5, TimeUnit.SECONDS);
-            historique.fermer();
-            System.out.println("Serveur arrete.");
-        }
-    }
-
-    private static int port(ConfigServeur config, String cle) {
-        return config.entier(cle, 1, 65535);
-    }
-
-    private interface Ouverture<T> {
-        T ouvrir() throws IOException;
-    }
-
-    /** Ouvre un port, avec un message d'erreur clair s'il est déjà utilisé. */
-    private static <T> T ouvrir(String port, Ouverture<T> ouverture) throws IOException {
-        try {
-            return ouverture.ouvrir();
-        } catch (IOException e) {
-            throw new IOException("port " + port + " indisponible (" + e.getMessage()
-                    + "). Le serveur est peut-etre deja lance, ou un autre programme utilise ce port.", e);
-        }
+        System.out.println("Serveur central demarre, " + registre.lister().size() + " serre(s) deja connue(s)");
+        new Console(registre, alertes, interventions).ecouter();
     }
 }

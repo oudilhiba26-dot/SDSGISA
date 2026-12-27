@@ -1,192 +1,178 @@
 package serveur.stockage;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.io.File;
 import java.time.LocalDateTime;
-import java.util.Arrays;
-import java.util.Collection;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.function.Consumer;
 import serveur.commun.Alerte;
+import serveur.commun.Csv;
 import serveur.commun.EtatIntervention;
 import serveur.commun.Evenement;
-import serveur.commun.Exportable;
 import serveur.commun.Heure;
 import serveur.commun.Intervention;
 import serveur.commun.Mesure;
+import serveur.commun.ObjetCsv;
 import serveur.commun.Role;
+import serveur.commun.Serre;
 import serveur.commun.TypeAlerte;
 import serveur.commun.TypeEvenement;
-import serveur.commun.TypeExport;
 
 /** Enregistre tout dans des fichiers CSV, et les relit quand le serveur redémarre. */
 public class Historique {
-    private final Path dossier;
-    private final JournalCsv serres;
-    private final JournalCsv mesures;
-    private final JournalCsv evenements;
-    private final JournalCsv alertes;
-    private final JournalCsv interventions;
-    private final JournalCsv utilisateurs;
-    private final List<JournalCsv> tous;
+    private final FichierCsv serres;
+    private final FichierCsv mesures;
+    private final FichierCsv evenements;
+    private final FichierCsv alertes;
+    private final FichierCsv interventions;
+    private final FichierCsv comptes;
 
-    public Historique(Path dossier) {
-        this.dossier = dossier;
-        serres = new JournalCsv(dossier.resolve("serres.csv"), "serreId", "nom", "site", "surface");
-        mesures = new JournalCsv(dossier.resolve("mesures.csv"),
-                "reception", "date", "serreId", "temperature", "humiditeAir", "humiditeSol");
-        evenements = new JournalCsv(dossier.resolve("evenements.csv"),
-                "reception", "date", "serreId", "type", "capteur", "valeur", "message");
-        alertes = new JournalCsv(dossier.resolve("alertes.csv"),
-                "numero", "serreId", "type", "capteur", "message", "debut", "fin");
-        interventions = new JournalCsv(dossier.resolve("interventions.csv"),
-                "numero", "serreId", "description", "etat", "equipe", "creation", "dernierChangement");
-        utilisateurs = new JournalCsv(dossier.resolve("utilisateurs.csv"), "nom", "role", "sel", "empreinte");
-        tous = Arrays.asList(serres, mesures, evenements, alertes, interventions, utilisateurs);
-    }
-
-    public void ouvrir() throws IOException {
-        Files.createDirectories(dossier);
-        for (JournalCsv journal : tous) {
-            journal.ouvrir();
-        }
-    }
-
-    public void fermer() {
-        tous.forEach(JournalCsv::fermer);
+    public Historique(String dossier) {
+        new File(dossier).mkdirs();
+        serres = new FichierCsv(new File(dossier, "serres.csv"), "serreId;nom;site;surface");
+        mesures = new FichierCsv(new File(dossier, "mesures.csv"),
+                "reception;date;serreId;temperature;humiditeAir;humiditeSol");
+        evenements = new FichierCsv(new File(dossier, "evenements.csv"),
+                "reception;date;serreId;type;capteur;valeur;message");
+        alertes = new FichierCsv(new File(dossier, "alertes.csv"),
+                "numero;serreId;type;capteur;message;debut;fin");
+        interventions = new FichierCsv(new File(dossier, "interventions.csv"),
+                "numero;serreId;description;etat;equipe;creation;dernierChangement");
+        comptes = new FichierCsv(new File(dossier, "comptes.csv"), "nom;role;empreinte");
     }
 
     // ---------- Écriture ----------
 
-    public void enregistrerSerre(String serreId, String nom, String site, double surface) {
-        serres.ecrire(serreId, nom, site, surface);
+    public void enregistrerSerre(Serre s) {
+        serres.ajouter(Csv.ligne(s.getId(), s.getNom(), s.getSite(), s.getSurface()));
     }
 
     public void enregistrerMesure(Mesure m) {
-        mesures.ecrire(valeurs(m));
+        mesures.ajouter(m.toCsv());
     }
 
     public void enregistrerEvenement(Evenement e) {
-        evenements.ecrire(valeurs(e));
+        evenements.ajouter(e.toCsv());
     }
 
-    /** Une alerte a une ligne à son ouverture, puis une deuxième, avec le même numéro, à sa fermeture. */
+    /** Une ligne quand l'alerte s'ouvre, puis une autre avec le même numéro quand elle se ferme. */
     public void enregistrerAlerte(Alerte a) {
-        alertes.ecrire(valeurs(a));
+        alertes.ajouter(a.toCsv());
     }
 
     /** Une ligne à chaque étape : le fichier garde tout le parcours de l'intervention. */
     public void enregistrerIntervention(Intervention i) {
-        interventions.ecrire(valeurs(i));
+        interventions.ajouter(i.toCsv());
     }
 
     public void enregistrerUtilisateur(Utilisateur u) {
-        utilisateurs.ecrire(u.getNom(), u.getRole(), u.getSel(), u.getEmpreinte());
-    }
-
-    private static Object[] valeurs(Exportable objet) {
-        return objet.champs().values().toArray();
-    }
-
-    /** Le contenu d'un fichier CSV à exporter, avec les mêmes colonnes que les fichiers de l'historique. */
-    public String exporter(TypeExport type, List<? extends Exportable> objets) {
-        StringBuilder csv = new StringBuilder(journal(type).entete());
-        objets.forEach(objet -> csv.append(JournalCsv.ligne(valeurs(objet))));
-        return csv.toString();
-    }
-
-    private JournalCsv journal(TypeExport type) {
-        switch (type) {
-            case ALERTES:
-                return alertes;
-            case INTERVENTIONS:
-                return interventions;
-            default:
-                return mesures;
-        }
+        comptes.ajouter(u.toCsv());
     }
 
     // ---------- Lecture ----------
 
-    /** Recrée les fiches des serres : la dernière ligne d'une serre est la bonne. */
-    public void relireSerres(Consumer<String[]> action) throws IOException {
-        serres.parcourir(action);
+    public List<Serre> lireSerres() {
+        List<Serre> liste = new ArrayList<>();
+        for (String[] c : serres.lire()) {
+            Serre serre = new Serre(c[0]);
+            serre.identifier(c[1], c[2], Double.parseDouble(c[3]));
+            liste.add(serre);
+        }
+        return liste;
     }
 
-    public void relireMesures(Consumer<Mesure> action) throws IOException {
-        parcourirMesures(null, null, null, action);
-    }
-
-    /** Donne à l'action les mesures d'une serre (null = toutes) entre deux dates incluses (null = sans limite). */
-    public void parcourirMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua,
-                                 Consumer<Mesure> action) throws IOException {
-        mesures.parcourir(c -> {
-            if (serreId != null && !c[2].equals(serreId)) {
-                return;
+    /** serreId null : toutes les serres. Date null : pas de limite. */
+    public List<Mesure> lireMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
+        List<Mesure> liste = new ArrayList<>();
+        for (String[] c : mesures.lire()) {
+            LocalDateTime date = Heure.lire(c[1]);
+            if ((serreId == null || serreId.equals(c[2])) && Heure.estEntre(date, depuis, jusqua)) {
+                Map<String, Double> valeurs = new HashMap<>();
+                valeurs.put("temperature", nombre(c[3]));
+                valeurs.put("humiditeAir", nombre(c[4]));
+                valeurs.put("humiditeSol", nombre(c[5]));
+                liste.add(new Mesure(Heure.lire(c[0]), date, c[2], valeurs));
             }
-            LocalDateTime date = LocalDateTime.parse(c[1]);
-            if (!Heure.estEntre(date, depuis, jusqua)) {
-                return;
+        }
+        return liste;
+    }
+
+    /** La période concerne la date de réception, pour ne pas manquer un événement arrivé en retard. */
+    public List<Evenement> lireEvenements(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
+        List<Evenement> liste = new ArrayList<>();
+        for (String[] c : evenements.lire()) {
+            LocalDateTime reception = Heure.lire(c[0]);
+            if ((serreId == null || serreId.equals(c[2])) && Heure.estEntre(reception, depuis, jusqua)) {
+                liste.add(new Evenement(reception, Heure.lire(c[1]), c[2], TypeEvenement.valueOf(c[3]),
+                        texte(c[4]), nombre(c[5]), c[6]));
             }
-            Map<String, Double> valeurs = new HashMap<>();
-            for (int i = 0; i < Mesure.CAPTEURS.size(); i++) {
-                valeurs.put(Mesure.CAPTEURS.get(i), nombre(c[3 + i])); // après reception, date et serreId
-            }
-            action.accept(new Mesure(LocalDateTime.parse(c[0]), date, c[2], valeurs));
-        });
+        }
+        return liste;
     }
 
-    /**
-     * Comme parcourirMesures, mais les dates sont celles de la RÉCEPTION : un événement retardé
-     * par une coupure n'est pas oublié par une interface qui demande seulement les nouveaux.
-     */
-    public void parcourirEvenements(String serreId, LocalDateTime depuis, LocalDateTime jusqua,
-                                    Consumer<Evenement> action) throws IOException {
-        evenements.parcourir(c -> {
-            LocalDateTime reception = LocalDateTime.parse(c[0]);
-            if ((serreId == null || c[2].equals(serreId)) && Heure.estEntre(reception, depuis, jusqua)) {
-                action.accept(new Evenement(reception, LocalDateTime.parse(c[1]), c[2],
-                        TypeEvenement.valueOf(c[3]), vide(c[4]), nombre(c[5]), c[6]));
-            }
-        });
+    /** Une alerte fermée apparaît deux fois : la dernière ligne est la bonne. */
+    public List<Alerte> lireAlertes() {
+        List<Alerte> liste = new ArrayList<>();
+        for (String[] c : alertes.lire()) {
+            liste.add(new Alerte(Integer.parseInt(c[0]), c[1], TypeAlerte.valueOf(c[2]), texte(c[3]), c[4],
+                    Heure.lire(c[5]), date(c[6])));
+        }
+        return liste;
     }
 
-    /** Renvoie chaque alerte une seule fois, dans son dernier état. */
-    public Collection<Alerte> relireAlertes() throws IOException {
-        Map<Integer, Alerte> parNumero = new TreeMap<>();
-        alertes.parcourir(c -> {
-            Alerte a = new Alerte(Integer.parseInt(c[0]), c[1], TypeAlerte.valueOf(c[2]), vide(c[3]), c[4],
-                    LocalDateTime.parse(c[5]));
-            parNumero.put(a.getNumero(), c[6].isEmpty() ? a : a.fermer(LocalDateTime.parse(c[6])));
-        });
-        return parNumero.values();
+    /** Une intervention apparaît une fois par étape : la dernière ligne est la bonne. */
+    public List<Intervention> lireInterventions() {
+        List<Intervention> liste = new ArrayList<>();
+        for (String[] c : interventions.lire()) {
+            liste.add(new Intervention(Integer.parseInt(c[0]), c[1], c[2], EtatIntervention.valueOf(c[3]),
+                    texte(c[4]), Heure.lire(c[5]), Heure.lire(c[6])));
+        }
+        return liste;
     }
 
-    /** Renvoie chaque intervention une seule fois, dans son dernier état. */
-    public Collection<Intervention> relireInterventions() throws IOException {
-        Map<Integer, Intervention> parNumero = new TreeMap<>();
-        interventions.parcourir(c -> {
-            int numero = Integer.parseInt(c[0]);
-            parNumero.put(numero, new Intervention(numero, c[1], c[2], EtatIntervention.valueOf(c[3]), vide(c[4]),
-                    LocalDateTime.parse(c[5]), LocalDateTime.parse(c[6])));
-        });
-        return parNumero.values();
+    public List<Utilisateur> lireUtilisateurs() {
+        List<Utilisateur> liste = new ArrayList<>();
+        for (String[] c : comptes.lire()) {
+            liste.add(new Utilisateur(c[0], Role.valueOf(c[1]), c[2]));
+        }
+        return liste;
     }
 
-    /** Dans l'ordre : la dernière ligne d'un compte est la bonne. */
-    public void relireUtilisateurs(Consumer<Utilisateur> action) throws IOException {
-        utilisateurs.parcourir(c -> action.accept(new Utilisateur(c[0], Role.valueOf(c[1]), c[2], c[3])));
+    // Dans le fichier, une case vide veut dire null
+
+    private static String texte(String contenu) {
+        return contenu.isEmpty() ? null : contenu;
     }
 
-    private static Double nombre(String texte) {
-        return texte.isEmpty() ? null : Double.valueOf(texte);
+    private static Double nombre(String contenu) {
+        return contenu.isEmpty() ? null : Double.valueOf(contenu);
     }
 
-    private static String vide(String texte) {
-        return texte.isEmpty() ? null : texte;
+    private static LocalDateTime date(String contenu) {
+        return contenu.isEmpty() ? null : Heure.lire(contenu);
+    }
+
+    // ---------- Export CSV ----------
+
+    public String exporterMesures(List<Mesure> liste) {
+        return exporter(mesures, liste);
+    }
+
+    public String exporterAlertes(List<Alerte> liste) {
+        return exporter(alertes, liste);
+    }
+
+    public String exporterInterventions(List<Intervention> liste) {
+        return exporter(interventions, liste);
+    }
+
+    /** Les mêmes colonnes que le fichier, puis une ligne par objet. */
+    private static String exporter(FichierCsv fichier, List<? extends ObjetCsv> liste) {
+        StringBuilder csv = new StringBuilder(fichier.getColonnes() + "\n");
+        for (ObjetCsv objet : liste) {
+            csv.append(objet.toCsv()).append("\n");
+        }
+        return csv.toString();
     }
 }

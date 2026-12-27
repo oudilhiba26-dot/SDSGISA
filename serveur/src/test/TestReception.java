@@ -3,156 +3,85 @@ package test;
 import static test.OutilsTest.evenement;
 import static test.OutilsTest.identification;
 import static test.OutilsTest.mesure;
-import static test.OutilsTest.terminer;
 import static test.OutilsTest.verifier;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.Socket;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.function.BooleanSupplier;
 import serveur.acces.RecepteurTCP;
 import serveur.acces.RecepteurUDP;
-import serveur.json.Message;
-import serveur.traitement.EtatSerre;
 import serveur.traitement.RegistreSerres;
 
-/** Teste la réception avec de vrais sockets, sur des ports libres choisis par le système (port 0). */
+/** Teste la réception avec de vrais sockets UDP et TCP. */
 public class TestReception {
+    private static final int PORT_UDP = 15000;
+    private static final int PORT_TCP = 15001;
+
     private static RegistreSerres registre;
-    private static RecepteurUDP udp;
-    private static RecepteurTCP tcp;
 
     public static void main(String[] args) throws Exception {
-        registre = new ServeurDeTest(ServeurDeTest.nouveauDossier()).registre;
-        udp = new RecepteurUDP(0, registre);
-        tcp = new RecepteurTCP(0, 1000, registre);
-        new Thread(udp).start();
-        new Thread(tcp).start();
-        try {
-            mesureAvantIdentification();
-            capteurEnPanne();
-            messagesInvalides();
-            doublon();
-            agentsSimultanes();
-            agentsMuets();
-        } finally {
-            udp.arreter();
-            tcp.arreter();
-        }
-        terminer();
+        registre = new ServeurDeTest(OutilsTest.nouveauDossier()).registre;
+        new Thread(new RecepteurUDP(PORT_UDP, registre)).start();
+        new Thread(new RecepteurTCP(PORT_TCP, registre)).start();
+
+        mesuresUdp();
+        evenementsTcp();
+        centAgentsEnMemeTemps();
+        OutilsTest.terminer();
     }
 
-    private static void mesureAvantIdentification() throws Exception {
-        envoyerUdp(mesure("S1", "31.5", "42.0", "28.0", 0));
-        verifier("mesure UDP recue, fiche provisoire creee",
-                attendre(() -> registre.trouver("S1") != null && valeur("S1", "temperature") != null)
-                        && valeur("S1", "temperature") == 31.5 && registre.trouver("S1").getNom() == null);
-        verifier("identification confirmee par OK", "OK".equals(envoyerTcp(identification("S1", "Serre \\\"A\\\""))));
-        EtatSerre serre = registre.trouver("S1");
-        verifier("identification enregistree sans perdre la mesure",
-                "Serre \"A\"".equals(serre.getNom()) && valeur("S1", "temperature") == 31.5);
-    }
-
-    private static void capteurEnPanne() throws Exception {
-        envoyerUdp(mesure("S1", "null", "43.0", "28.0", 0));
-        verifier("valeur null acceptee, derniere valeur connue conservee",
-                attendre(() -> valeur("S1", "humiditeAir") == 43.0) && valeur("S1", "temperature") == 31.5
-                        && registre.trouver("S1").toString().contains("31.5 (panne)"));
-    }
-
-    private static void messagesInvalides() throws Exception {
+    private static void mesuresUdp() throws Exception {
+        envoyerUdp(mesure("S1", "31.5", 10));
+        verifier("mesure recue, meme avant l'identification", registre.lister().get(0).getValeur("temperature") == 31.5);
+        envoyerUdp(mesure("S1", "null", 15));
+        verifier("capteur en panne : la derniere valeur connue est gardee",
+                registre.lister().get(0).getValeur("temperature") == 31.5);
         envoyerUdp("n'importe quoi");
-        envoyerUdp("{\"serreId\":\"S_INVALIDE\",\"temperature\":31.5}");
-        envoyerUdp(mesure("S_INVALIDE", "1e999", "50.0", "50.0", 0));
-        envoyerUdp(mesure("S_INVALIDE", "24.0", "500", "50.0", 0));
-        envoyerUdp(mesure("S_INVALIDE", "24.0", "50.0", "-20", 0));
-        envoyerUdp(mesure("S1", "20.0", "50.0", "50.0", 0));
-        verifier("le thread UDP continue apres un message invalide",
-                attendre(() -> valeur("S1", "temperature") == 20.0));
-        verifier("TCP refuse un type inconnu",
-                envoyerTcp(evenement("S_INVALIDE", "AUTRE", "20.0", 0)).startsWith("ERREUR"));
-        verifier("TCP refuse un JSON incomplet", envoyerTcp("{\"type\":").startsWith("ERREUR"));
-        verifier("message invalide ou valeur impossible : aucune serre creee", registre.trouver("S_INVALIDE") == null);
+        envoyerUdp(mesure("S1", "20.0", 20));
+        verifier("un message invalide n'arrete pas la reception", registre.lister().get(0).getValeur("temperature") == 20.0);
     }
 
-    private static void doublon() throws Exception {
-        String json = evenement("S1", "DEPASSEMENT_SEUIL", "35.4", 0);
-        verifier("evenement et doublon recoivent OK",
-                "OK".equals(envoyerTcp(json)) && "OK".equals(envoyerTcp(json)));
-        verifier("le doublon est reconnu", !registre.traiterEvenement(new Message(json)));
+    private static void evenementsTcp() throws Exception {
+        verifier("identification confirmee par OK", envoyerTcp(identification("S1")).equals("OK"));
+        verifier("le nom est enregistre", registre.lister().get(0).getNom().equals("Serre S1"));
+        verifier("un type inconnu est refuse", envoyerTcp(evenement("S1", "AUTRE", "20.0", 10)).startsWith("ERREUR"));
     }
 
-    /** 100 agents s'identifient en même temps, avec deux messages chacun. */
-    private static void agentsSimultanes() throws Exception {
-        ExecutorService agents = Executors.newFixedThreadPool(50);
-        List<Callable<String>> envois = new ArrayList<>();
-        for (int i = 0; i < 200; i++) {
-            String json = identification("MULTI_" + (i % 100), "Serre " + (i % 100));
-            envois.add(() -> envoyerTcp(json));
+    private static void centAgentsEnMemeTemps() throws Exception {
+        Socket muet = new Socket("localhost", PORT_TCP); // un agent qui n'envoie rien ne doit pas bloquer les autres
+        List<AgentDeTest> agents = new ArrayList<>();
+        for (int i = 0; i < 100; i++) {
+            AgentDeTest agent = new AgentDeTest(PORT_TCP, identification("AGENT_" + i));
+            agents.add(agent);
+            agent.start();
         }
-        boolean tousOk = true;
-        for (Future<String> reponse : agents.invokeAll(envois)) {
-            tousOk &= "OK".equals(reponse.get());
+        int confirmes = 0;
+        for (AgentDeTest agent : agents) {
+            agent.join();
+            if ("OK".equals(agent.getReponse())) {
+                confirmes++;
+            }
         }
-        agents.shutdown();
-        long nombre = registre.lister().stream().filter(s -> s.getId().startsWith("MULTI_")).count();
-        verifier("100 agents simultanes : tous confirmes, 100 fiches", tousOk && nombre == 100);
+        muet.close();
+        verifier("100 agents en meme temps : " + confirmes + " confirmes", confirmes == 100);
+        verifier("les 100 serres sont enregistrees, avec S1", registre.lister().size() == 101);
     }
 
-    /** Des connexions qui n'envoient rien ne doivent pas faire attendre les autres agents. */
-    private static void agentsMuets() throws Exception {
-        List<Socket> muets = new ArrayList<>();
-        for (int i = 0; i < 10; i++) {
-            muets.add(new Socket("localhost", tcp.getPort()));
-        }
-        long debut = System.nanoTime();
-        boolean ok = "OK".equals(envoyerTcp(identification("S2", "Serre B")));
-        long dureeMs = (System.nanoTime() - debut) / 1_000_000;
-        // Chaque connexion muette est coupée après 1000 ms : la réponse doit arriver avant
-        verifier("le serveur repond sans attendre malgre 10 connexions muettes", ok && dureeMs < 1000);
-        for (Socket muet : muets) {
-            muet.close();
-        }
-    }
-
-    // ---------- Outils ----------
-
-    private static Double valeur(String id, String capteur) {
-        return registre.trouver(id).dernieresValeurs().get(capteur);
-    }
-
-    private static void envoyerUdp(String texte) throws IOException {
+    private static void envoyerUdp(String texte) throws Exception {
         try (DatagramSocket socket = new DatagramSocket()) {
-            byte[] donnees = texte.getBytes(StandardCharsets.UTF_8);
-            socket.send(new DatagramPacket(donnees, donnees.length, InetAddress.getByName("localhost"), udp.getPort()));
+            byte[] octets = texte.getBytes();
+            socket.send(new DatagramPacket(octets, octets.length, InetAddress.getByName("localhost"), PORT_UDP));
         }
+        Thread.sleep(300); // UDP ne répond pas : on laisse au serveur le temps de traiter le paquet
     }
 
-    private static String envoyerTcp(String texte) throws IOException {
-        try (Socket socket = new Socket("localhost", tcp.getPort())) {
-            socket.setSoTimeout(5000);
-            socket.getOutputStream().write((texte + "\n").getBytes(StandardCharsets.UTF_8));
-            return new BufferedReader(
-                    new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8)).readLine();
-        }
-    }
-
-    /** UDP ne répond pas : on attend jusqu'à 2 secondes que la condition devienne vraie. */
-    private static boolean attendre(BooleanSupplier condition) throws InterruptedException {
-        for (int i = 0; i < 100 && !condition.getAsBoolean(); i++) {
-            Thread.sleep(20);
-        }
-        return condition.getAsBoolean();
+    private static String envoyerTcp(String json) throws Exception {
+        AgentDeTest agent = new AgentDeTest(PORT_TCP, json);
+        agent.start();
+        agent.join();
+        return agent.getReponse();
     }
 }

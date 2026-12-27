@@ -3,50 +3,24 @@ package serveur.commun;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
-/** Les mesures d'une serre à un instant donné. Une valeur est null si le capteur était en panne. */
-public class Mesure implements Exportable, Serializable {
-    private static final long serialVersionUID = 1L;
-    public static final List<String> CAPTEURS =
-            Collections.unmodifiableList(Arrays.asList("temperature", "humiditeAir", "humiditeSol"));
+/** Les valeurs des trois capteurs d'une serre à un instant donné. */
+public class Mesure implements ObjetJson, ObjetCsv, Serializable {
+    public static final List<String> CAPTEURS = Arrays.asList("temperature", "humiditeAir", "humiditeSol");
 
-    private static final double TEMPERATURE_MIN = -50;
-    private static final double TEMPERATURE_MAX = 80;
-
-    private final LocalDateTime reception;
-    private final LocalDateTime date;
+    private final LocalDateTime reception; // heure du serveur
+    private final LocalDateTime date;      // heure de l'agent
     private final String serreId;
-    /** Une valeur par capteur, dans l'ordre de CAPTEURS. */
-    private final Map<String, Double> valeurs = new LinkedHashMap<>();
+    private final Map<String, Double> valeurs;
 
-    /**
-     * reception : heure du serveur ; date : heure écrite par l'agent.
-     * Lance IllegalArgumentException si une valeur est physiquement impossible.
-     */
+    /** valeurs : une valeur par capteur, null si le capteur est en panne. */
     public Mesure(LocalDateTime reception, LocalDateTime date, String serreId, Map<String, Double> valeurs) {
         this.reception = reception;
         this.date = date;
         this.serreId = serreId;
-        for (String capteur : CAPTEURS) {
-            Double valeur = valeurs.get(capteur);
-            if (valeur != null && !estPossible(capteur, valeur)) {
-                throw new IllegalArgumentException("valeur impossible pour " + capteur + " : " + valeur);
-            }
-            this.valeurs.put(capteur, valeur);
-        }
-    }
-
-    /** Une humidité est un pourcentage ; la température doit rester dans une plage réaliste. */
-    public static boolean estPossible(String capteur, double valeur) {
-        if (capteur.equals("temperature")) {
-            return valeur >= TEMPERATURE_MIN && valeur <= TEMPERATURE_MAX;
-        }
-        return valeur >= 0 && valeur <= 100;
+        this.valeurs = valeurs;
     }
 
     public LocalDateTime getReception() {
@@ -61,26 +35,21 @@ public class Mesure implements Exportable, Serializable {
         return serreId;
     }
 
-    /** Valeur d'un capteur, ou null s'il était en panne. */
-    public Double valeur(String capteur) {
+    public Double getValeur(String capteur) {
         return valeurs.get(capteur);
     }
 
     @Override
-    public Map<String, Object> champs() {
-        Map<String, Object> champs = new LinkedHashMap<>();
-        champs.put("reception", reception);
-        champs.put("date", date);
-        champs.put("serreId", serreId);
-        champs.putAll(valeurs);
-        return champs;
+    public String toJson() {
+        return Json.objet("reception", reception, "date", date, "serreId", serreId,
+                "temperature", getValeur("temperature"),
+                "humiditeAir", getValeur("humiditeAir"),
+                "humiditeSol", getValeur("humiditeSol"));
     }
 
     @Override
-    public String toString() {
-        StringBuilder texte = new StringBuilder(date + " " + serreId);
-        valeurs.forEach((capteur, valeur) -> texte.append(' ').append(capteur).append('=')
-                .append(valeur == null ? "panne" : String.format(Locale.US, "%.1f", valeur)));
-        return texte.toString();
+    public String toCsv() {
+        return Csv.ligne(reception, date, serreId,
+                getValeur("temperature"), getValeur("humiditeAir"), getValeur("humiditeSol"));
     }
 }

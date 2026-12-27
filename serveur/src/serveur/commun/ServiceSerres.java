@@ -25,9 +25,9 @@ public interface ServiceSerres extends Remote {
     void deconnecter(String jeton) throws RemoteException;
 
     /** id et site : une partie du texte suffit, sans distinguer les majuscules. */
-    List<FicheSerre> listerSerres(String jeton, String id, String site, StatutSerre statut) throws RemoteException;
+    List<Serre> listerSerres(String jeton, String id, String site, StatutSerre statut) throws RemoteException;
 
-    FicheSerre consulterSerre(String jeton, String serreId) throws RemoteException;
+    Serre consulterSerre(String jeton, String serreId) throws RemoteException;
 
     List<Mesure> listerMesures(String jeton, String serreId, LocalDateTime depuis, LocalDateTime jusqua)
             throws RemoteException;
@@ -55,8 +55,8 @@ public interface ServiceSerres extends Remote {
 
     Intervention cloturerIntervention(String jeton, int numero) throws RemoteException;
 
-    /** Renvoie le contenu d'un fichier CSV. */
-    String exporterCsv(String jeton, TypeExport type, String serreId, LocalDateTime depuis, LocalDateTime jusqua)
+    /** Renvoie le contenu d'un fichier CSV. type : mesures, alertes ou interventions. */
+    String exporterCsv(String jeton, String type, String serreId, LocalDateTime depuis, LocalDateTime jusqua)
             throws RemoteException;
 
     /** Réservé à l'administrateur. */

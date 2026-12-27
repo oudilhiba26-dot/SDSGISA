@@ -6,48 +6,46 @@ class RecepteurUDP {
 }
 class RecepteurTCP {
   - serveur : ServerSocket
-  - clients : List<Thread>
 }
 class ClientHandler {
   - socket : Socket
 }
 class SurveillantAgents {
-  - delaiMs : int
+  - delaiSecondes : int
+  + verifier()
 }
 class RegistreSerres {
-  - serres : ConcurrentHashMap<String, EtatSerre>
-  + traiterMesure(message)
-  + traiterEvenement(message) : boolean
-  + trouver(id) : EtatSerre
-  + lister() : List<EtatSerre>
+  - serres : Map<String, Serre>
+  + traiterMesure(message) {synchronized}
+  + traiterEvenement(message) : boolean {synchronized}
+  + existe(id) : boolean {synchronized}
+  + lister() : List<Serre> {synchronized}
 }
-class EtatSerre {
+class Serre {
   - id, nom, site : String
+  - valeurs : Map<String, Double>
   - dernierMessage : LocalDateTime
-  + recevoirMesure(mesure) {synchronized}
-  + estNouveau(evenement) : boolean {synchronized}
-  + silenceMs() : long {synchronized}
-  + fiche(statut) : FicheSerre {synchronized}
+  + recevoirMesure(mesure)
 }
 class GestionnaireAlertes {
-  - ouvertes : Map<String, Alerte>
+  - alertes : Map<Integer, Alerte>
   + verifierMesure(mesure) {synchronized}
-  + traiterEvenement(evenement) {synchronized}
-  + signalerActivite(id, inactif, date) {synchronized}
-  + statut(id) : StatutSerre {synchronized}
+  + verifierValeur(id, capteur, valeur, date) {synchronized}
+  + signalerInactif(id) {synchronized}
+  + signalerActif(id, date) {synchronized}
+  + calculerStatut(id) : StatutSerre {synchronized}
 }
-class Seuils {
-  + estHorsSeuils(id, capteur, valeur) : boolean
-  + estRevenueNormale(id, capteur, valeur) : boolean
+class ConfigServeur {
+  + seuil(id, capteur, limite) : double
 }
 class Historique {
   + enregistrerMesure(mesure)
   + enregistrerAlerte(alerte)
-  + parcourirMesures(id, depuis, jusqua, action)
+  + lireMesures(id, depuis, jusqua) : List<Mesure>
 }
-class JournalCsv {
-  + ecrire(champs) {synchronized}
-  + parcourir(action)
+class FichierCsv {
+  + ajouter(ligne) {synchronized}
+  + lire() : List<String[]> {synchronized}
 }
 class Alerte {
   - numero : int
@@ -63,11 +61,11 @@ RecepteurTCP ..> ClientHandler : un thread\npar client
 ClientHandler --> RegistreSerres
 SurveillantAgents --> RegistreSerres
 SurveillantAgents --> GestionnaireAlertes
-RegistreSerres *-- "0..*" EtatSerre
+RegistreSerres *-- "0..*" Serre
 RegistreSerres --> GestionnaireAlertes
 RegistreSerres --> Historique
-GestionnaireAlertes --> Seuils
+GestionnaireAlertes --> ConfigServeur
 GestionnaireAlertes o-- "0..*" Alerte
 GestionnaireAlertes --> Historique
-Historique *-- "6" JournalCsv
+Historique *-- "6" FichierCsv
 @enduml
