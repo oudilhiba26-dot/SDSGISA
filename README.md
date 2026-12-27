@@ -15,7 +15,7 @@ Agents (un programme par serre)              Serveur central              Utilis
 
 ## Lancer
 
-**Windows :** double-clic sur `lancer-tout.bat`. Il compile le projet, puis ouvre cinq fenêtres : le serveur, les 3 agents et l'interface Web. Le navigateur s'ouvre quand l'interface est prête. Sans Node.js, le serveur et les agents démarrent quand même.
+**Windows :** double-clic sur `lancer-tout.bat`. Il compile le projet, puis ouvre cinq fenêtres : le serveur, les 3 agents et l'interface Web. Le navigateur s'ouvre quand l'interface est prête. Sans Node.js, le serveur et les agents démarrent quand même. Pour relancer le serveur seul, après la compilation : `serveur/lancer.bat`.
 
 **À la main**, avec un terminal par programme :
 
@@ -43,7 +43,7 @@ Agents (un programme par serre)              Serveur central              Utilis
 
 **API REST.** Toutes les adresses sont dans [serveur/API.md](serveur/API.md).
 
-**Client RMI.** Avec le serveur et un agent lancés : `client-rmi.bat`, ou dans le dossier `serveur` :
+**Client RMI.** Avec le serveur et un agent lancés, dans le dossier `serveur` : double-clic sur `client-rmi.bat`, ou
 `java -cp out client.ClientRmi localhost 1099 admin admin123`. Il montre aussi deux responsables qui demandent la même équipe au même moment.
 
 **Comptes créés au premier démarrage :** `admin` / `admin123` (administrateur) et `technicien` / `tech123`. Le technicien ne peut ni affecter une équipe, ni gérer les comptes. Il faut changer ces mots de passe avant d'utiliser le serveur ailleurs que sur son ordinateur.
@@ -53,6 +53,7 @@ Agents (un programme par serre)              Serveur central              Utilis
 - **Serveur** : `serveur/config/serveur.properties` (ports, seuils, délai d'inactivité, équipes, comptes initiaux, durée d'une session).
 - **Agents** : un fichier par serre dans `agents/config`. Pour ajouter une serre, copier un fichier, changer `serre.id`, puis lancer un agent avec ce fichier. Chaque identifiant doit être unique. Les scénarios sont aussi dans ces fichiers : `scenario.CANICULE.temperature=42` fixe la température visée en canicule. Pour ajouter un scénario, il suffit d'ajouter une ligne avec un nouveau nom, en majuscules.
 - **Plusieurs ordinateurs** : mettre l'adresse IP du serveur dans `serveur.hote` pour chaque agent et dans `rmi.hote` pour le serveur. Si l'interface n'est pas sur l'ordinateur du serveur, changer aussi `VITE_SERVEUR` dans `interface-web/.env`.
+- **Réglage faux** : le serveur ne démarre pas et affiche le nom du réglage à corriger.
 - **Seuils** : ceux du serveur décident. Si un agent a d'autres seuils, ses événements sont gardés dans l'historique mais n'ouvrent pas d'alerte.
 
 L'historique est dans `serveur/donnees`, en fichiers CSV. Ne pas les enregistrer depuis Excel : utiliser l'export CSV. Pour repartir de zéro : arrêter le serveur et les agents, supprimer ce dossier, puis tout relancer.
@@ -97,7 +98,7 @@ Lire les classes dans cet ordre. Chaque étape peut être écrite et essayée av
 | 2. Recevoir les mesures | `RecepteurUDP`, `RegistreSerres` | `DatagramSocket` (TP5), `synchronized` (TP2) |
 | 3. Recevoir les événements | `RecepteurTCP`, `ClientHandler` | `ServerSocket`, un thread par client (TP3) |
 | 4. Les alertes | `Alerte`, `GestionnaireAlertes`, `SurveillantAgents` | Section critique, `Thread.sleep` |
-| 5. L'historique | `Csv`, `FichierCsv`, `Historique` | Flux `java.io`, `synchronized` |
+| 5. L'historique | `Csv`, `Filtre`, `FichierCsv`, `Historique` | Flux `java.io`, `synchronized` |
 | 6. Les interventions | `Intervention`, `GestionnaireInterventions` | Même problème que l'exercice des tickets |
 | 7. RMI | `ServiceSerres`, `ServiceSerresImpl`, `ClientRmi` | `Remote`, `UnicastRemoteObject`, `Naming` (TP6) |
 | 8. Les comptes et REST | `GestionnaireUtilisateurs`, `Json`, `ApiRest` | HTTP (TP3), un thread par requête |

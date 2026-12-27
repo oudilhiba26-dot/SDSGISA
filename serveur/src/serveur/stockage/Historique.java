@@ -10,10 +10,10 @@ import serveur.commun.Alerte;
 import serveur.commun.Csv;
 import serveur.commun.EtatIntervention;
 import serveur.commun.Evenement;
+import serveur.commun.Filtre;
 import serveur.commun.Heure;
 import serveur.commun.Intervention;
 import serveur.commun.Mesure;
-import serveur.commun.ObjetCsv;
 import serveur.commun.Role;
 import serveur.commun.Serre;
 import serveur.commun.TypeAlerte;
@@ -31,15 +31,11 @@ public class Historique {
     public Historique(String dossier) {
         new File(dossier).mkdirs();
         serres = new FichierCsv(new File(dossier, "serres.csv"), "serreId;nom;site;surface");
-        mesures = new FichierCsv(new File(dossier, "mesures.csv"),
-                "reception;date;serreId;temperature;humiditeAir;humiditeSol");
-        evenements = new FichierCsv(new File(dossier, "evenements.csv"),
-                "reception;date;serreId;type;capteur;valeur;message");
-        alertes = new FichierCsv(new File(dossier, "alertes.csv"),
-                "numero;serreId;type;capteur;message;debut;fin");
-        interventions = new FichierCsv(new File(dossier, "interventions.csv"),
-                "numero;serreId;description;etat;equipe;creation;dernierChangement");
-        comptes = new FichierCsv(new File(dossier, "comptes.csv"), "nom;role;empreinte");
+        mesures = new FichierCsv(new File(dossier, "mesures.csv"), Mesure.COLONNES);
+        evenements = new FichierCsv(new File(dossier, "evenements.csv"), Evenement.COLONNES);
+        alertes = new FichierCsv(new File(dossier, "alertes.csv"), Alerte.COLONNES);
+        interventions = new FichierCsv(new File(dossier, "interventions.csv"), Intervention.COLONNES);
+        comptes = new FichierCsv(new File(dossier, "comptes.csv"), Utilisateur.COLONNES);
     }
 
     // ---------- Écriture ----------
@@ -84,10 +80,11 @@ public class Historique {
 
     /** serreId null : toutes les serres. Date null : pas de limite. */
     public List<Mesure> lireMesures(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
+        Filtre filtre = new Filtre(serreId, depuis, jusqua);
         List<Mesure> liste = new ArrayList<>();
         for (String[] c : mesures.lire()) {
             LocalDateTime date = Heure.lire(c[1]);
-            if ((serreId == null || serreId.equals(c[2])) && Heure.estEntre(date, depuis, jusqua)) {
+            if (filtre.accepte(c[2], date)) {
                 Map<String, Double> valeurs = new HashMap<>();
                 valeurs.put("temperature", nombre(c[3]));
                 valeurs.put("humiditeAir", nombre(c[4]));
@@ -100,10 +97,11 @@ public class Historique {
 
     /** La période concerne la date de réception, pour ne pas manquer un événement arrivé en retard. */
     public List<Evenement> lireEvenements(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
+        Filtre filtre = new Filtre(serreId, depuis, jusqua);
         List<Evenement> liste = new ArrayList<>();
         for (String[] c : evenements.lire()) {
             LocalDateTime reception = Heure.lire(c[0]);
-            if ((serreId == null || serreId.equals(c[2])) && Heure.estEntre(reception, depuis, jusqua)) {
+            if (filtre.accepte(c[2], reception)) {
                 liste.add(new Evenement(reception, Heure.lire(c[1]), c[2], TypeEvenement.valueOf(c[3]),
                         texte(c[4]), nombre(c[5]), c[6]));
             }
@@ -151,28 +149,5 @@ public class Historique {
 
     private static LocalDateTime date(String contenu) {
         return contenu.isEmpty() ? null : Heure.lire(contenu);
-    }
-
-    // ---------- Export CSV ----------
-
-    public String exporterMesures(List<Mesure> liste) {
-        return exporter(mesures, liste);
-    }
-
-    public String exporterAlertes(List<Alerte> liste) {
-        return exporter(alertes, liste);
-    }
-
-    public String exporterInterventions(List<Intervention> liste) {
-        return exporter(interventions, liste);
-    }
-
-    /** Les mêmes colonnes que le fichier, puis une ligne par objet. */
-    private static String exporter(FichierCsv fichier, List<? extends ObjetCsv> liste) {
-        StringBuilder csv = new StringBuilder(fichier.getColonnes() + "\n");
-        for (ObjetCsv objet : liste) {
-            csv.append(objet.toCsv()).append("\n");
-        }
-        return csv.toString();
     }
 }

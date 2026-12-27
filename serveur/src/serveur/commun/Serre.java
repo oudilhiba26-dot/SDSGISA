@@ -103,7 +103,8 @@ public class Serre implements ObjetJson, Serializable {
 
     @Override
     public String toString() {
-        return id + " " + statut + " " + nom + " (" + site + ") " + valeurs + " en panne : " + capteursEnPanne
+        String identite = nom == null ? "(pas encore identifiee)" : nom + " (" + site + ")";
+        return id + " " + statut + " " + identite + " " + valeurs + " en panne : " + capteursEnPanne
                 + " | dernier message : " + dernierMessage;
     }
 }

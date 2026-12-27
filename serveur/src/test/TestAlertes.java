@@ -4,11 +4,14 @@ import static test.OutilsTest.evenement;
 import static test.OutilsTest.verifier;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import serveur.ConfigServeur;
 import serveur.commun.Alerte;
 import serveur.commun.StatutSerre;
 import serveur.traitement.SurveillantAgents;
 
-/** Teste les seuils (de 10 à 35 degrés), les pannes, les agents inactifs et le redémarrage. */
+/** Teste les seuils (de 10 à 35 degrés), les pannes, les agents inactifs, le redémarrage et les réglages faux. */
 public class TestAlertes {
     private static ServeurDeTest serveur;
 
@@ -18,6 +21,7 @@ public class TestAlertes {
         evenementsEnRetard();
         agentInactif();
         redemarrage();
+        reglagesFaux();
         OutilsTest.terminer();
     }
 
@@ -83,6 +87,27 @@ public class TestAlertes {
                         && serveur.registre.lister().get(0).getValeur("temperature") == 36.0 && nombreOuvertes() == 1);
         serveur.mesure("S1", "24.0", 15);
         verifier("l'alerte retrouvee peut etre fermee", nombreOuvertes() == 0);
+    }
+
+    private static void reglagesFaux() throws IOException {
+        verifier("un delai negatif est refuse", refuse("inactivite.delaiSecondes", "-1"));
+        verifier("un seuil min plus grand que le max est refuse", refuse("seuil.temperature.min", "50"));
+        verifier("un seuil faux pour une seule serre est refuse", refuse("seuil.S1.temperature.max", "5"));
+    }
+
+    /** Ajoute une ligne à la fin du fichier de configuration (la dernière valeur gagne), puis essaie de le lire. */
+    private static boolean refuse(String cle, String valeur) throws IOException {
+        Path fichier = Files.createTempFile("serveur", ".properties");
+        Files.writeString(fichier, Files.readString(Path.of("config/serveur.properties")) + "\n" + cle + "=" + valeur);
+        try {
+            new ConfigServeur(fichier.toString()).entier("inactivite.delaiSecondes");
+            return false;
+        } catch (IllegalArgumentException e) {
+            System.out.println("  " + e.getMessage());
+            return true;
+        } finally {
+            Files.delete(fichier);
+        }
     }
 
     private static int nombreOuvertes() {

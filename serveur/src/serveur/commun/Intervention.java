@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 /** Une demande d'intervention sur une serre. */
 public class Intervention implements ObjetJson, ObjetCsv, Serializable {
+    public static final String COLONNES = "numero;serreId;description;etat;equipe;creation;dernierChangement";
+
     private final int numero;
     private final String serreId;
     private final String description;

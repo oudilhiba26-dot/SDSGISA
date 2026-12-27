@@ -4,7 +4,9 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /** Un événement envoyé par un agent en TCP. capteur et valeur peuvent être null. */
-public class Evenement implements ObjetJson, Serializable {
+public class Evenement implements ObjetJson, ObjetCsv, Serializable {
+    public static final String COLONNES = "reception;date;serreId;type;capteur;valeur;message";
+
     private final LocalDateTime reception; // heure du serveur
     private final LocalDateTime date;      // heure de l'agent, plus ancienne après une coupure
     private final String serreId;
@@ -51,6 +53,7 @@ public class Evenement implements ObjetJson, Serializable {
                 "capteur", capteur, "valeur", valeur, "message", message);
     }
 
+    @Override
     public String toCsv() {
         return Csv.ligne(reception, date, serreId, type, capteur, valeur, message);
     }

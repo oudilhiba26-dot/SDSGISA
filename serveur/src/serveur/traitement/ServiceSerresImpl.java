@@ -9,9 +9,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import serveur.commun.Alerte;
+import serveur.commun.Csv;
 import serveur.commun.EtatIntervention;
 import serveur.commun.Evenement;
-import serveur.commun.Heure;
+import serveur.commun.Filtre;
 import serveur.commun.Intervention;
 import serveur.commun.Mesure;
 import serveur.commun.Role;
@@ -204,11 +205,11 @@ public class ServiceSerresImpl extends UnicastRemoteObject implements ServiceSer
         verifierSerre(serreId);
         switch (type) {
             case "mesures":
-                return historique.exporterMesures(historique.lireMesures(serreId, depuis, jusqua));
+                return Csv.fichier(Mesure.COLONNES, historique.lireMesures(serreId, depuis, jusqua));
             case "alertes":
-                return historique.exporterAlertes(chercherAlertes(serreId, depuis, jusqua));
+                return Csv.fichier(Alerte.COLONNES, chercherAlertes(serreId, depuis, jusqua));
             case "interventions":
-                return historique.exporterInterventions(chercherInterventions(serreId, depuis, jusqua));
+                return Csv.fichier(Intervention.COLONNES, chercherInterventions(serreId, depuis, jusqua));
             default:
                 throw new IllegalArgumentException("export inconnu : " + type);
         }
@@ -225,9 +226,10 @@ public class ServiceSerresImpl extends UnicastRemoteObject implements ServiceSer
 
     /** Les alertes d'une serre (null : toutes) qui ont commencé pendant la période. */
     private List<Alerte> chercherAlertes(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
+        Filtre filtre = new Filtre(serreId, depuis, jusqua);
         List<Alerte> resultat = new ArrayList<>();
         for (Alerte a : alertes.lister()) {
-            if ((serreId == null || a.getSerreId().equals(serreId)) && Heure.estEntre(a.getDebut(), depuis, jusqua)) {
+            if (filtre.accepte(a.getSerreId(), a.getDebut())) {
                 resultat.add(a);
             }
         }
@@ -236,10 +238,10 @@ public class ServiceSerresImpl extends UnicastRemoteObject implements ServiceSer
 
     /** Les interventions d'une serre (null : toutes) créées pendant la période. */
     private List<Intervention> chercherInterventions(String serreId, LocalDateTime depuis, LocalDateTime jusqua) {
+        Filtre filtre = new Filtre(serreId, depuis, jusqua);
         List<Intervention> resultat = new ArrayList<>();
         for (Intervention i : interventions.lister()) {
-            if ((serreId == null || i.getSerreId().equals(serreId))
-                    && Heure.estEntre(i.getCreation(), depuis, jusqua)) {
+            if (filtre.accepte(i.getSerreId(), i.getCreation())) {
                 resultat.add(i);
             }
         }
