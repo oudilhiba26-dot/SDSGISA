@@ -2,31 +2,19 @@ package serveur.commun;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
-/**
- * Une alerte sur une serre. Elle est ouverte tant que fin vaut null.
- * L'objet ne change jamais : fermer une alerte crée une copie avec une date de fin.
- */
-public class Alerte implements Exportable, Serializable {
-    private static final long serialVersionUID = 1L;
-
+/** Une alerte sur une serre. Elle est ouverte tant que fin vaut null. */
+public class Alerte implements ObjetJson, ObjetCsv, Serializable {
     private final int numero;
     private final String serreId;
     private final TypeAlerte type;
-    private final String capteur;
+    private final String capteur; // null pour un agent inactif
     private final String message;
     private final LocalDateTime debut;
     private final LocalDateTime fin;
 
-    /** capteur vaut null pour un agent inactif. */
-    public Alerte(int numero, String serreId, TypeAlerte type, String capteur, String message, LocalDateTime debut) {
-        this(numero, serreId, type, capteur, message, debut, null);
-    }
-
-    private Alerte(int numero, String serreId, TypeAlerte type, String capteur, String message,
-                   LocalDateTime debut, LocalDateTime fin) {
+    public Alerte(int numero, String serreId, TypeAlerte type, String capteur, String message,
+                  LocalDateTime debut, LocalDateTime fin) {
         this.numero = numero;
         this.serreId = serreId;
         this.type = type;
@@ -36,8 +24,13 @@ public class Alerte implements Exportable, Serializable {
         this.fin = fin;
     }
 
+    /** Renvoie une copie fermée : un objet déjà donné à un autre thread ne change jamais. */
     public Alerte fermer(LocalDateTime dateFin) {
         return new Alerte(numero, serreId, type, capteur, message, debut, dateFin);
+    }
+
+    public boolean estOuverte() {
+        return fin == null;
     }
 
     public int getNumero() {
@@ -56,39 +49,24 @@ public class Alerte implements Exportable, Serializable {
         return capteur;
     }
 
-    public String getMessage() {
-        return message;
-    }
-
     public LocalDateTime getDebut() {
         return debut;
     }
 
-    public LocalDateTime getFin() {
-        return fin;
-    }
-
-    public boolean estOuverte() {
-        return fin == null;
+    @Override
+    public String toJson() {
+        return Json.objet("numero", numero, "serreId", serreId, "type", type, "capteur", capteur,
+                "message", message, "debut", debut, "fin", fin);
     }
 
     @Override
-    public Map<String, Object> champs() {
-        Map<String, Object> champs = new LinkedHashMap<>();
-        champs.put("numero", numero);
-        champs.put("serreId", serreId);
-        champs.put("type", type);
-        champs.put("capteur", capteur);
-        champs.put("message", message);
-        champs.put("debut", debut);
-        champs.put("fin", fin);
-        return champs;
+    public String toCsv() {
+        return Csv.ligne(numero, serreId, type, capteur, message, debut, fin);
     }
 
     @Override
     public String toString() {
-        return "n" + numero + " " + serreId + " " + type + (capteur == null ? "" : " " + capteur)
-                + " : " + message + " | debut " + Heure.afficher(debut)
-                + (fin == null ? ", en cours" : ", fin " + Heure.afficher(fin));
+        return "n" + numero + " " + serreId + " " + type + " " + (capteur == null ? "" : capteur + " ")
+                + ": " + message + " | debut " + debut + (fin == null ? ", en cours" : ", fin " + fin);
     }
 }

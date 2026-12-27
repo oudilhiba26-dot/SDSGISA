@@ -4,14 +4,14 @@ hide footbox
 participant "Agent\n:EmetteurUDP" as a
 participant ":RecepteurUDP" as u
 participant ":RegistreSerres" as r
-participant ":EtatSerre" as e
+participant ":Serre" as e
 participant ":Historique" as h
 participant ":GestionnaireAlertes" as g
 loop toutes les 5 s
   a ->> u : paquet UDP (JSON)
   u -> r : traiterMesure(message)
   r -> r : vérifier les champs
-  r -> e : noterMessageRecu(heure du serveur)
+  r -> e : setDernierMessage(heure du serveur)
   r -> e : recevoirMesure(mesure)
   r -> h : enregistrerMesure(mesure)
   r -> g : verifierMesure(mesure)

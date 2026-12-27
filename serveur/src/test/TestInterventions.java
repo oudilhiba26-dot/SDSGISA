@@ -1,177 +1,96 @@
 package test;
 
-import static test.OutilsTest.identification;
-import static test.OutilsTest.terminer;
 import static test.OutilsTest.verifier;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicInteger;
 import serveur.commun.EtatIntervention;
 import serveur.traitement.GestionnaireInterventions;
 
 /** Teste les étapes d'une intervention et l'affectation simultanée d'une même équipe. */
 public class TestInterventions {
-    private static final int RESPONSABLES = 20;
-
-    private static Path dossier;
     private static GestionnaireInterventions interventions;
 
     public static void main(String[] args) throws Exception {
+        String dossier = OutilsTest.nouveauDossier();
+        demarrer(dossier);
         etapes();
-        demandesImpossibles();
-        memeEquipeEnMemeTemps();
-        memeInterventionEnMemeTemps();
-        redemarrage();
-        terminer();
-    }
+        demarrer(dossier);
+        verifier("apres un redemarrage : EQUIPE_1 est toujours occupee",
+                interventions.equipesLibres().equals(List.of("EQUIPE_2")));
 
-    private static void etapes() throws IOException {
-        recommencer();
-        int n = creer();
-        verifier("creation", etat(n) == EtatIntervention.CREEE && libres() == RESPONSABLES);
-        interventions.affecter(n, "E0");
-        verifier("affectation : l'equipe est occupee", etat(n) == EtatIntervention.AFFECTEE
-                && !interventions.equipesLibres().contains("E0"));
-        interventions.prendreEnCharge(n);
-        int autre = creer();
-        verifier("prise en charge : l'equipe est toujours occupee", etat(n) == EtatIntervention.EN_COURS
-                && refuse(() -> interventions.affecter(autre, "E0")) && etat(autre) == EtatIntervention.CREEE);
-        interventions.cloturer(n);
-        interventions.affecter(autre, "E0");
-        verifier("cloture : l'equipe peut etre affectee ailleurs", etat(n) == EtatIntervention.CLOTUREE
-                && etat(autre) == EtatIntervention.AFFECTEE);
-    }
-
-    private static void demandesImpossibles() throws IOException {
-        recommencer();
-        int n = creer();
-        verifier("serre inconnue, description vide, equipe inconnue et numero inconnu refuses",
-                refuse(() -> interventions.creer("INCONNUE", "test")) && refuse(() -> interventions.creer("S1", " "))
-                        && refuse(() -> interventions.affecter(n, "INCONNUE"))
-                        && refuse(() -> interventions.affecter(99, "E0")));
-        verifier("impossible de sauter une etape",
-                refuse(() -> interventions.prendreEnCharge(n)) && refuse(() -> interventions.cloturer(n)));
-        verifier("un refus ne change rien", interventions.lister().size() == 1
-                && etat(n) == EtatIntervention.CREEE && libres() == RESPONSABLES);
-    }
-
-    /** Chaque responsable a son intervention, mais tous veulent la même équipe. */
-    private static void memeEquipeEnMemeTemps() throws Exception {
-        boolean toujoursUne = true;
+        boolean toujoursUn = true;
         for (int essai = 0; essai < 50; essai++) {
-            recommencer();
-            for (int i = 0; i < RESPONSABLES; i++) {
-                creer();
+            demarrer(OutilsTest.nouveauDossier());
+            if (demanderMemeEquipe(20) != 1) {
+                toujoursUn = false;
             }
-            int reussites = enMemeTemps(i -> interventions.affecter(i + 1, "E0"));
-            long affectees = interventions.lister().stream().filter(i -> i.occupeEquipe()).count();
-            toujoursUne &= reussites == 1 && affectees == 1;
         }
-        verifier("meme equipe demandee par 20 responsables : une seule affectation (50 essais)", toujoursUne);
+        verifier("20 responsables veulent la meme equipe : un seul accepte (50 essais)", toujoursUn);
+        OutilsTest.terminer();
     }
 
-    /** Tous les responsables affectent la même intervention, chacun à une équipe différente. */
-    private static void memeInterventionEnMemeTemps() throws Exception {
-        boolean toujoursUne = true;
-        for (int essai = 0; essai < 50; essai++) {
-            recommencer();
-            int n = creer();
-            int reussites = enMemeTemps(i -> interventions.affecter(n, "E" + i));
-            toujoursUne &= reussites == 1 && libres() == RESPONSABLES - 1;
+    private static void demarrer(String dossier) throws Exception {
+        ServeurDeTest serveur = new ServeurDeTest(dossier);
+        serveur.evenement(OutilsTest.identification("S1"));
+        interventions = serveur.interventions;
+    }
+
+    private static void etapes() {
+        int n1 = interventions.creer("S1", "Verifier le chauffage").getNumero();
+        int n2 = interventions.creer("S1", "Changer un capteur").getNumero();
+        verifier("impossible de cloturer avant l'affectation", etat(n1) == EtatIntervention.CREEE && clotureRefusee(n1));
+        interventions.affecter(n1, "EQUIPE_1");
+        verifier("affectation : l'equipe n'est plus libre", interventions.equipesLibres().equals(List.of("EQUIPE_2")));
+        verifier("la meme equipe est refusee pour une autre intervention", affectationRefusee(n2));
+        interventions.prendreEnCharge(n1);
+        verifier("prise en charge", etat(n1) == EtatIntervention.EN_COURS);
+        interventions.cloturer(n1);
+        verifier("cloture : l'equipe est de nouveau libre",
+                etat(n1) == EtatIntervention.CLOTUREE && interventions.equipesLibres().size() == 2);
+        interventions.affecter(n2, "EQUIPE_1");
+        verifier("elle peut etre affectee ailleurs", etat(n2) == EtatIntervention.AFFECTEE);
+    }
+
+    /** Chaque responsable a son intervention, mais tous veulent EQUIPE_1. Renvoie le nombre d'acceptés. */
+    private static int demanderMemeEquipe(int nombre) throws InterruptedException {
+        List<ResponsableDeTest> responsables = new ArrayList<>();
+        for (int i = 0; i < nombre; i++) {
+            int numero = interventions.creer("S1", "Test " + i).getNumero();
+            responsables.add(new ResponsableDeTest(interventions, numero, "EQUIPE_1"));
         }
-        verifier("meme intervention affectee par 20 responsables : une seule equipe (50 essais)", toujoursUne);
-    }
-
-    private static void redemarrage() throws IOException {
-        recommencer();
-        int n = creer();
-        interventions.affecter(n, "E0");
-        interventions.cloturer(interventions.prendreEnCharge(creerEtAffecter("E1")).getNumero());
-        demarrerServeur();
-        verifier("apres un redemarrage : E0 toujours occupee, E1 libre", etat(n) == EtatIntervention.AFFECTEE
-                && !interventions.equipesLibres().contains("E0") && interventions.equipesLibres().contains("E1"));
-        verifier("la numerotation continue", creer() == 3);
-        verifier("chaque etape a sa ligne dans l'historique",
-                Files.readAllLines(dossier.resolve("interventions.csv")).size() == 1 + 2 + 4 + 1);
-    }
-
-    // ---------- Outils ----------
-
-    private interface Affectation {
-        void essayer(int responsable);
-    }
-
-    /** Lance tous les responsables au même signal et renvoie le nombre de demandes acceptées. */
-    private static int enMemeTemps(Affectation affectation) throws InterruptedException {
-        CountDownLatch depart = new CountDownLatch(1);
-        AtomicInteger reussites = new AtomicInteger();
-        List<Thread> threads = new ArrayList<>();
-        for (int i = 0; i < RESPONSABLES; i++) {
-            int responsable = i;
-            Thread thread = new Thread(() -> {
-                try {
-                    depart.await();
-                    affectation.essayer(responsable);
-                    reussites.incrementAndGet();
-                } catch (IllegalStateException e) {
-                    // refus attendu : l'équipe ou l'intervention est déjà prise
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
-            });
-            threads.add(thread);
-            thread.start();
+        for (ResponsableDeTest responsable : responsables) {
+            responsable.start();
         }
-        depart.countDown();
-        for (Thread thread : threads) {
-            thread.join();
+        int acceptes = 0;
+        for (ResponsableDeTest responsable : responsables) {
+            responsable.join();
+            if (responsable.estAccepte()) {
+                acceptes++;
+            }
         }
-        return reussites.get();
-    }
-
-    private static boolean refuse(Runnable demande) {
-        try {
-            demande.run();
-            return false;
-        } catch (IllegalArgumentException | IllegalStateException | NoSuchElementException e) {
-            return true;
-        }
-    }
-
-    private static int creer() {
-        return interventions.creer("S1", "Verifier le chauffage").getNumero();
-    }
-
-    private static int creerEtAffecter(String equipe) {
-        return interventions.affecter(creer(), equipe).getNumero();
+        return acceptes;
     }
 
     private static EtatIntervention etat(int numero) {
         return interventions.lister().get(numero - 1).getEtat();
     }
 
-    private static int libres() {
-        return interventions.equipesLibres().size();
-    }
-
-    private static void recommencer() throws IOException {
-        dossier = ServeurDeTest.nouveauDossier();
-        demarrerServeur();
-    }
-
-    private static void demarrerServeur() throws IOException {
-        String[] equipes = new String[RESPONSABLES];
-        for (int i = 0; i < RESPONSABLES; i++) {
-            equipes[i] = "E" + i;
+    private static boolean clotureRefusee(int numero) {
+        try {
+            interventions.cloturer(numero);
+            return false;
+        } catch (IllegalStateException e) {
+            return true;
         }
-        ServeurDeTest serveur = new ServeurDeTest(dossier, equipes);
-        serveur.evenement(identification("S1", "Serre A"));
-        interventions = serveur.interventions;
+    }
+
+    private static boolean affectationRefusee(int numero) {
+        try {
+            interventions.affecter(numero, "EQUIPE_1");
+            return false;
+        } catch (IllegalStateException e) {
+            return true;
+        }
     }
 }

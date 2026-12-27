@@ -1,231 +1,186 @@
 package serveur.acces;
 
 import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import serveur.commun.AccesRefuseException;
 import serveur.commun.AuthentificationException;
-import serveur.commun.Choix;
 import serveur.commun.EtatIntervention;
+import serveur.commun.Heure;
+import serveur.commun.Json;
+import serveur.commun.Message;
 import serveur.commun.Role;
 import serveur.commun.ServiceSerres;
 import serveur.commun.StatutSerre;
-import serveur.commun.TypeExport;
-import serveur.json.EcrivainJson;
-import serveur.json.Message;
 
 /**
- * L'API REST utilisée par l'interface Web. Elle traduit chaque requête HTTP en un appel
+ * L'API REST utilisée par l'interface Web : elle traduit chaque requête HTTP en un appel
  * au service, puis le résultat en JSON. Les adresses sont décrites dans API.md.
  */
-public class ApiRest {
-    private static final String CSV = "text/csv";
-    private static final String JSON = "application/json";
-    /** Sans dates, on renvoie la dernière heure de mesures ou d'événements : assez pour un graphique, sans tout envoyer. */
-    private static final int HEURES_PAR_DEFAUT = 1;
-
-    /** Ce qu'il faut faire pour une adresse. Un résultat null donne une réponse vide. */
-    private interface Action {
-        Object executer(Requete requete) throws IOException;
-    }
-
-    private static class Route {
-        final String methode;
-        final Pattern modele;
-        final int statut;
-        final String format;
-        final Action action;
-
-        Route(String methode, String adresse, int statut, String format, Action action) {
-            this.methode = methode;
-            this.modele = Pattern.compile(adresse.replace("{}", "([^/]+)"));
-            this.statut = statut;
-            this.format = format;
-            this.action = action;
-        }
-    }
-
+public class ApiRest implements HttpHandler {
     private final HttpServer serveur;
-    private final ExecutorService groupe;
-    private final String origineAutorisee;
-    private final List<Route> routes = new ArrayList<>();
+    private final ServiceSerres service;
 
-    /** origineAutorisee : l'adresse du site Web qui a le droit d'appeler l'API (CORS), ou *. */
-    public ApiRest(int port, int nombreThreads, String origineAutorisee, ServiceSerres service)
-            throws IOException {
-        this.origineAutorisee = origineAutorisee;
+    public ApiRest(int port, ServiceSerres service) throws IOException {
+        this.service = service;
         this.serveur = HttpServer.create(new InetSocketAddress(port), 0);
-        this.groupe = Executors.newFixedThreadPool(nombreThreads);
-        serveur.setExecutor(groupe);
-        serveur.createContext("/", this::traiter);
-        definirRoutes(service);
-    }
-
-    private void definirRoutes(ServiceSerres service) {
-        ajouter("POST", "/api/connexion", r -> {
-            Message corps = r.corps();
-            return service.connecter(corps.texte("nom"), corps.texte("motDePasse"));
-        });
-        ajouter("POST", "/api/deconnexion", r -> {
-            service.deconnecter(r.jeton());
-            return null;
-        });
-
-        ajouter("GET", "/api/serres", r -> service.listerSerres(r.jeton(), r.parametre("id"), r.parametre("site"),
-                r.choix("statut", StatutSerre.class)));
-        ajouter("GET", "/api/serres/{}", r -> service.consulterSerre(r.jeton(), r.variable()));
-        ajouter("GET", "/api/serres/{}/mesures", r ->
-                service.listerMesures(r.jeton(), r.variable(), depuisOuDefaut(r), r.date("jusqua")));
-        ajouter("GET", "/api/serres/{}/statistiques", r ->
-                service.calculerStatistiques(r.jeton(), r.variable(), r.date("depuis"), r.date("jusqua")));
-
-        ajouter("GET", "/api/alertes", r -> service.listerAlertes(r.jeton(), r.parametre("serre"),
-                "true".equals(r.parametre("ouvertes"))));
-        ajouter("GET", "/api/evenements", r ->
-                service.listerEvenements(r.jeton(), r.parametre("serre"), depuisOuDefaut(r), r.date("jusqua")));
-
-        ajouter("GET", "/api/interventions", r -> service.listerInterventions(r.jeton(), r.parametre("serre"),
-                r.choix("etat", EtatIntervention.class)));
-        routes.add(new Route("POST", "/api/interventions", 201, JSON, r -> {
-            Message corps = r.corps();
-            return service.creerIntervention(r.jeton(), corps.texte("serreId"), corps.texte("description"));
-        }));
-        ajouter("POST", "/api/interventions/{}/affectation", r ->
-                service.affecterIntervention(r.jeton(), r.numero(), r.corps().texte("equipe")));
-        ajouter("POST", "/api/interventions/{}/prise-en-charge", r ->
-                service.prendreEnCharge(r.jeton(), r.numero()));
-        ajouter("POST", "/api/interventions/{}/cloture", r -> service.cloturerIntervention(r.jeton(), r.numero()));
-        ajouter("GET", "/api/equipes-libres", r -> service.listerEquipesLibres(r.jeton()));
-
-        routes.add(new Route("GET", "/api/export/{}", 200, CSV, r ->
-                service.exporterCsv(r.jeton(), Choix.lire(r.variable(), TypeExport.class),
-                        r.parametre("serre"), r.date("depuis"), r.date("jusqua"))));
-
-        ajouter("GET", "/api/utilisateurs", r -> service.listerUtilisateurs(r.jeton()));
-        ajouter("PUT", "/api/utilisateurs/{}", r -> {
-            Message corps = r.corps();
-            service.enregistrerUtilisateur(r.jeton(), r.variable(), corps.texte("motDePasse"),
-                    Choix.lire(corps.texte("role"), Role.class));
-            return null;
-        });
-    }
-
-    private void ajouter(String methode, String adresse, Action action) {
-        routes.add(new Route(methode, adresse, 200, JSON, action));
-    }
-
-    private static LocalDateTime depuisOuDefaut(Requete r) {
-        if (r.date("depuis") != null) {
-            return r.date("depuis");
-        }
-        LocalDateTime fin = r.date("jusqua") == null ? LocalDateTime.now() : r.date("jusqua");
-        return fin.minusHours(HEURES_PAR_DEFAUT);
+        serveur.createContext("/", this);
+        serveur.setExecutor(tache -> new Thread(tache).start()); // un thread par requête, comme pour TCP
     }
 
     public void demarrer() {
         serveur.start();
     }
 
-    public int getPort() {
-        return serveur.getAddress().getPort();
-    }
-
-    /** Laisse une seconde aux requêtes en cours pour se terminer. */
-    public void arreter() {
-        serveur.stop(1);
-        groupe.shutdown();
-    }
-
-    // ---------- Traitement d'une requête ----------
-
-    private void traiter(HttpExchange echange) {
+    /** Appelée par Java pour chaque requête. Une exception du service devient un code d'erreur HTTP. */
+    @Override
+    public void handle(HttpExchange echange) throws IOException {
         try {
-            echange.getResponseHeaders().set("Access-Control-Allow-Origin", origineAutorisee);
-            if (echange.getRequestMethod().equals("OPTIONS")) {
-                // Question posée par le navigateur avant d'appeler l'API depuis un autre site
-                echange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, PUT");
-                echange.getResponseHeaders().set("Access-Control-Allow-Headers", "Authorization, Content-Type");
-                envoyer(echange, 204, JSON, null);
-                return;
+            Object resultat = executer(echange);
+            if (resultat == null) {
+                echange.sendResponseHeaders(204, -1); // réussi, sans contenu
+            } else if (echange.getRequestURI().getPath().startsWith("/api/export/")) {
+                envoyer(echange, 200, "text/csv", "\uFEFF" + resultat); // \uFEFF : pour les accents dans Excel
+            } else {
+                envoyer(echange, 200, "application/json", Json.ecrire(resultat));
             }
-            try {
-                executer(echange);
-            } catch (RuntimeException e) {
-                int statut = statutErreur(e);
-                if (statut == 500) {
-                    System.out.println("[REST] erreur imprevue : " + e);
-                }
-                String message = statut == 500 ? "erreur interne du serveur" : e.getMessage();
-                envoyer(echange, statut, JSON, EcrivainJson.ecrire(Map.of("erreur", message)));
-            }
-        } catch (IOException e) {
-            System.out.println("[REST] connexion interrompue : " + e.getMessage());
+        } catch (AuthentificationException e) {
+            envoyerErreur(echange, 401, e.getMessage());
+        } catch (AccesRefuseException e) {
+            envoyerErreur(echange, 403, e.getMessage());
+        } catch (NoSuchElementException e) {
+            envoyerErreur(echange, 404, e.getMessage());
+        } catch (IllegalStateException e) {
+            envoyerErreur(echange, 409, e.getMessage());
+        } catch (IllegalArgumentException e) {
+            envoyerErreur(echange, 400, e.getMessage());
+        } catch (RuntimeException e) {
+            System.out.println("[REST] erreur imprevue : " + e);
+            envoyerErreur(echange, 500, "erreur interne du serveur");
         } finally {
             echange.close();
         }
     }
 
-    private void executer(HttpExchange echange) throws IOException {
-        boolean adresseConnue = false;
-        for (Route route : routes) {
-            Matcher chemin = route.modele.matcher(echange.getRequestURI().getRawPath());
-            if (chemin.matches()) {
-                adresseConnue = true;
-                if (route.methode.equals(echange.getRequestMethod())) {
-                    Object resultat = route.action.executer(new Requete(echange, chemin));
-                    if (resultat == null) {
-                        envoyer(echange, 204, JSON, null);
-                    } else if (route.format.equals(CSV)) {
-                        envoyer(echange, route.statut, CSV, "\uFEFF" + resultat); // pour les accents dans Excel
-                    } else {
-                        envoyer(echange, route.statut, JSON, EcrivainJson.ecrire(resultat));
-                    }
-                    return;
+    /** Un « case » par adresse. L'étoile remplace la partie variable : GET /api/serres/SERRE_01 donne GET serres/*. */
+    private Object executer(HttpExchange echange) throws IOException {
+        String[] morceaux = echange.getRequestURI().getPath().split("/"); // "", "api", "serres", "SERRE_01"
+        String route = echange.getRequestMethod() + " " + (morceaux.length > 2 ? morceaux[2] : "");
+        String variable = "";
+        if (morceaux.length > 3) {
+            variable = morceaux[3];
+            route += "/*";
+        }
+        if (morceaux.length > 4) {
+            route += "/" + morceaux[4];
+        }
+
+        String jeton = lireJeton(echange);
+        Map<String, String> parametres = lireParametres(echange);
+        String serre = parametres.get("serre");
+        LocalDateTime depuis = lireDate(parametres.get("depuis"));
+        LocalDateTime jusqua = lireDate(parametres.get("jusqua"));
+        LocalDateTime depuisOuUneHeure = depuis != null ? depuis : Heure.maintenant().minusHours(1);
+        Message corps = new Message(new String(echange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+
+        switch (route) {
+            case "POST connexion":
+                return service.connecter(corps.texte("nom"), corps.texte("motDePasse"));
+            case "POST deconnexion":
+                service.deconnecter(jeton);
+                return null;
+
+            case "GET serres":
+                String statut = parametres.get("statut");
+                return service.listerSerres(jeton, parametres.get("id"), parametres.get("site"),
+                        statut == null ? null : StatutSerre.valueOf(statut));
+            case "GET serres/*":
+                return service.consulterSerre(jeton, variable);
+            case "GET serres/*/mesures":
+                return service.listerMesures(jeton, variable, depuisOuUneHeure, jusqua);
+            case "GET serres/*/statistiques":
+                return service.calculerStatistiques(jeton, variable, depuis, jusqua);
+
+            case "GET alertes":
+                return service.listerAlertes(jeton, serre, "true".equals(parametres.get("ouvertes")));
+            case "GET evenements":
+                return service.listerEvenements(jeton, serre, depuisOuUneHeure, jusqua);
+
+            case "GET interventions":
+                String etat = parametres.get("etat");
+                return service.listerInterventions(jeton, serre,
+                        etat == null ? null : EtatIntervention.valueOf(etat));
+            case "POST interventions":
+                return service.creerIntervention(jeton, corps.texte("serreId"), corps.texte("description"));
+            case "POST interventions/*/affectation":
+                return service.affecterIntervention(jeton, Integer.parseInt(variable), corps.texte("equipe"));
+            case "POST interventions/*/prise-en-charge":
+                return service.prendreEnCharge(jeton, Integer.parseInt(variable));
+            case "POST interventions/*/cloture":
+                return service.cloturerIntervention(jeton, Integer.parseInt(variable));
+            case "GET equipes-libres":
+                return service.listerEquipesLibres(jeton);
+
+            case "GET export/*":
+                return service.exporterCsv(jeton, variable, serre, depuis, jusqua);
+
+            case "GET utilisateurs":
+                return service.listerUtilisateurs(jeton);
+            case "PUT utilisateurs/*":
+                service.enregistrerUtilisateur(jeton, variable, corps.texte("motDePasse"),
+                        Role.valueOf(corps.texte("role")));
+                return null;
+
+            default:
+                throw new NoSuchElementException("adresse inconnue");
+        }
+    }
+
+    // ---------- Lecture de la requête ----------
+
+    /** Le jeton est dans l'en-tête « Authorization: Bearer ... ». */
+    private static String lireJeton(HttpExchange echange) {
+        String entete = echange.getRequestHeaders().getFirst("Authorization");
+        return entete == null ? null : entete.replace("Bearer ", "");
+    }
+
+    /** Les paramètres après le ? de l'adresse : id=SERRE_01&statut=ALERTE. */
+    private static Map<String, String> lireParametres(HttpExchange echange) {
+        Map<String, String> parametres = new HashMap<>();
+        String texte = echange.getRequestURI().getRawQuery();
+        if (texte != null) {
+            for (String parametre : texte.split("&")) {
+                String[] morceaux = parametre.split("=");
+                if (morceaux.length == 2) {
+                    parametres.put(morceaux[0], URLDecoder.decode(morceaux[1], StandardCharsets.UTF_8));
                 }
             }
         }
-        if (adresseConnue) {
-            envoyer(echange, 405, JSON, EcrivainJson.ecrire(Map.of("erreur", "methode HTTP non autorisee")));
-        } else {
-            throw new NoSuchElementException("adresse inconnue");
-        }
+        return parametres;
     }
 
-    private static int statutErreur(RuntimeException e) {
-        if (e instanceof AuthentificationException) {
-            return 401;
-        }
-        if (e instanceof AccesRefuseException) {
-            return 403;
-        }
-        if (e instanceof NoSuchElementException) {
-            return 404;
-        }
-        if (e instanceof IllegalStateException) {
-            return 409;
-        }
-        return e instanceof IllegalArgumentException ? 400 : 500;
+    private static LocalDateTime lireDate(String texte) {
+        return texte == null ? null : Heure.lire(texte);
     }
 
-    private static void envoyer(HttpExchange echange, int statut, String format, String corps) throws IOException {
-        if (corps == null) {
-            echange.sendResponseHeaders(statut, -1);
-            return;
-        }
+    // ---------- Envoi de la réponse ----------
+
+    private static void envoyerErreur(HttpExchange echange, int code, String message) throws IOException {
+        envoyer(echange, code, "application/json", Json.objet("erreur", message));
+    }
+
+    private static void envoyer(HttpExchange echange, int code, String format, String corps) throws IOException {
         byte[] octets = corps.getBytes(StandardCharsets.UTF_8);
         echange.getResponseHeaders().set("Content-Type", format + "; charset=utf-8");
-        echange.sendResponseHeaders(statut, octets.length);
+        echange.sendResponseHeaders(code, octets.length);
         echange.getResponseBody().write(octets);
     }
 }

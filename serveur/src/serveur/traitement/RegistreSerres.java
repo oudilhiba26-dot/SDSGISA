@@ -1,129 +1,135 @@
 package serveur.traitement;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import serveur.commun.Choix;
+import java.util.Set;
+import java.util.TreeMap;
 import serveur.commun.Evenement;
+import serveur.commun.Heure;
 import serveur.commun.Mesure;
+import serveur.commun.Message;
+import serveur.commun.Serre;
 import serveur.commun.TypeEvenement;
-import serveur.json.Message;
 import serveur.stockage.Historique;
 
 /**
- * La liste des serres connues, partagée entre tous les threads,
- * et le traitement des messages reçus des agents.
+ * La liste des serres connues, et le traitement des messages reçus des agents.
+ * Le thread UDP, les threads TCP et les interfaces utilisent la même liste : les méthodes sont synchronized.
  */
 public class RegistreSerres {
-    private final ConcurrentHashMap<String, EtatSerre> serres = new ConcurrentHashMap<>();
+    private final Map<String, Serre> serres = new TreeMap<>(); // TreeMap : triée par identifiant
+    private final Set<String> evenementsRecus = new HashSet<>();
     private final GestionnaireAlertes alertes;
     private final Historique historique;
 
+    /** Relit l'historique, pour retrouver les serres connues avant l'arrêt du serveur. */
     public RegistreSerres(GestionnaireAlertes alertes, Historique historique) {
         this.alertes = alertes;
         this.historique = historique;
-    }
-
-    /** Retrouve les serres connues avant l'arrêt du serveur. À appeler avant de démarrer les threads. */
-    public void charger() throws IOException {
-        historique.relireSerres(c -> trouverOuCreer(c[0]).identifier(c[1], c[2], Double.parseDouble(c[3])));
-        historique.relireMesures(m -> {
-            EtatSerre serre = trouverOuCreer(m.getSerreId());
+        for (Serre serre : historique.lireSerres()) {
+            serres.put(serre.getId(), serre);
+        }
+        for (Mesure m : historique.lireMesures(null, null, null)) {
+            Serre serre = trouverOuCreer(m.getSerreId());
             serre.recevoirMesure(m);
-            serre.restaurerDernierMessage(m.getReception());
-        });
-        // Les agents peuvent renvoyer un événement déjà enregistré avant l'arrêt
-        historique.parcourirEvenements(null, null, null, e -> trouverOuCreer(e.getSerreId()).estNouveau(e));
+            serre.setDernierMessage(m.getReception());
+        }
+        for (Evenement e : historique.lireEvenements(null, null, null)) {
+            evenementsRecus.add(e.getCle());
+        }
     }
 
     /** Traite une mesure reçue par UDP. */
-    public void traiterMesure(Message message) {
-        // On lit et on vérifie tous les champs AVANT de modifier l'état
+    public synchronized void traiterMesure(Message message) {
         Map<String, Double> valeurs = new HashMap<>();
         for (String capteur : Mesure.CAPTEURS) {
             valeurs.put(capteur, message.nombreOuNull(capteur));
         }
-        Mesure m = new Mesure(LocalDateTime.now(), message.date("timestamp"), message.serreId(),
-                valeurs);
+        Mesure m = new Mesure(Heure.maintenant(), message.date("timestamp"), message.texte("serreId"), valeurs);
 
-        EtatSerre serre = trouverOuCreer(m.getSerreId());
-        serre.noterMessageRecu(m.getReception());
+        Serre serre = trouverOuCreer(m.getSerreId());
+        noterMessageRecu(serre, m.getReception());
         serre.recevoirMesure(m);
         historique.enregistrerMesure(m);
-
         alertes.verifierMesure(m);
     }
 
-    /** Traite un événement reçu par TCP. Renvoie false si c'est un doublon, qui est alors ignoré. */
-    public boolean traiterEvenement(Message message) {
-        LocalDateTime reception = LocalDateTime.now();
-        LocalDateTime date = message.date("timestamp");
-        String serreId = message.serreId();
-        TypeEvenement type = Choix.lire(message.texte("type"), TypeEvenement.class);
-
+    /** Traite un événement reçu par TCP. Renvoie false si on l'a déjà reçu : il est alors ignoré. */
+    public synchronized boolean traiterEvenement(Message message) {
+        TypeEvenement type = TypeEvenement.valueOf(message.texte("type"));
         if (type == TypeEvenement.IDENTIFICATION) {
-            String nom = message.texte("nom");
-            String site = message.texte("site");
-            double surface = message.nombre("surface");
-            EtatSerre serre = trouverOuCreer(serreId);
-            serre.noterMessageRecu(reception);
-            if (serre.identifier(nom, site, surface)) {
-                historique.enregistrerSerre(serreId, nom, site, surface);
-            }
-            return enregistrerSiNouveau(serre,
-                    new Evenement(reception, date, serreId, type, null, null, "agent demarre"));
+            return identifier(message);
         }
-
-        // Un événement configuré concerne la serre entière : il n'a pas de capteur
-        String capteur = type == TypeEvenement.EVENEMENT_CONFIGURE ? null : lireCapteur(message);
-        Evenement evenement = new Evenement(reception, date, serreId, type, capteur,
-                message.nombreOuNull("valeur"), message.texte("message"));
-        EtatSerre serre = trouverOuCreer(serreId);
-        serre.noterMessageRecu(reception);
-        boolean nouveau = enregistrerSiNouveau(serre, evenement);
-        if (nouveau) {
-            alertes.traiterEvenement(evenement);
-        }
-        return nouveau;
-    }
-
-    private boolean enregistrerSiNouveau(EtatSerre serre, Evenement evenement) {
-        boolean nouveau = serre.estNouveau(evenement);
-        if (nouveau) {
-            historique.enregistrerEvenement(evenement);
-        }
-        return nouveau;
-    }
-
-    private static String lireCapteur(Message message) {
-        String capteur = message.texte("capteur");
-        if (!Mesure.CAPTEURS.contains(capteur)) {
+        String capteur = message.texteOuNull("capteur");
+        if (capteur != null && !Mesure.CAPTEURS.contains(capteur)) {
             throw new IllegalArgumentException("capteur inconnu : " + capteur);
         }
-        return capteur;
+        Evenement e = new Evenement(Heure.maintenant(), message.date("timestamp"), message.texte("serreId"), type,
+                capteur, message.nombreOuNull("valeur"), message.texte("message"));
+        noterMessageRecu(trouverOuCreer(e.getSerreId()), Heure.maintenant());
+        if (!enregistrerSiNouveau(e)) {
+            return false;
+        }
+        if (capteur != null) {
+            alertes.verifierValeur(e.getSerreId(), capteur, e.getValeur(), e.getDate());
+        }
+        return true;
     }
 
-    /**
-     * Une mesure peut arriver avant l'identification : on crée alors une fiche provisoire.
-     * computeIfAbsent est atomique : deux threads ne peuvent pas créer deux fiches pour la même serre.
-     */
-    private EtatSerre trouverOuCreer(String id) {
-        return serres.computeIfAbsent(id, EtatSerre::new);
+    /** Le premier message d'un agent : il donne le nom, le site et la surface de sa serre. */
+    private boolean identifier(Message message) {
+        String nom = message.texte("nom");
+        String site = message.texte("site");
+        double surface = Double.parseDouble(message.texte("surface"));
+        Evenement e = new Evenement(Heure.maintenant(), message.date("timestamp"), message.texte("serreId"),
+                TypeEvenement.IDENTIFICATION, null, null, "agent demarre");
+
+        Serre serre = trouverOuCreer(e.getSerreId());
+        noterMessageRecu(serre, Heure.maintenant());
+        serre.identifier(nom, site, surface);
+        historique.enregistrerSerre(serre);
+        return enregistrerSiNouveau(e);
     }
 
-    /** Renvoie la serre, ou null si elle est inconnue. */
-    public EtatSerre trouver(String id) {
+    /** L'agent renvoie un événement quand notre réponse OK s'est perdue. add renvoie false s'il est déjà connu. */
+    private boolean enregistrerSiNouveau(Evenement e) {
+        if (!evenementsRecus.add(e.getCle())) {
+            return false;
+        }
+        historique.enregistrerEvenement(e);
+        return true;
+    }
+
+    /** L'agent vient de donner signe de vie : il n'est plus inactif. */
+    private void noterMessageRecu(Serre serre, LocalDateTime reception) {
+        serre.setDernierMessage(reception);
+        alertes.signalerActif(serre.getId(), reception);
+    }
+
+    /** Une mesure peut arriver avant l'identification : on crée alors une serre sans nom. */
+    private Serre trouverOuCreer(String id) {
+        if (!serres.containsKey(id)) {
+            serres.put(id, new Serre(id));
+        }
         return serres.get(id);
     }
 
-    public List<EtatSerre> lister() {
-        List<EtatSerre> liste = new ArrayList<>(serres.values());
-        liste.sort(Comparator.comparing(EtatSerre::getId));
-        return liste;
+    public synchronized boolean existe(String id) {
+        return serres.containsKey(id);
+    }
+
+    /** Renvoie des copies : l'appelant peut les lire pendant que d'autres threads modifient les vraies serres. */
+    public synchronized List<Serre> lister() {
+        List<Serre> copies = new ArrayList<>();
+        for (Serre serre : serres.values()) {
+            Serre copie = new Serre(serre);
+            copie.setStatut(alertes.calculerStatut(serre.getId()));
+            copies.add(copie);
+        }
+        return copies;
     }
 }

@@ -1,6 +1,7 @@
 @startuml
 !include style.iuml
 interface Remote
+class UnicastRemoteObject
 interface ServiceSerres <<RMI>> {
   + connecter(nom, motDePasse) : Session
   + listerSerres(jeton, id, site, statut)
@@ -9,11 +10,11 @@ interface ServiceSerres <<RMI>> {
   + ... (17 méthodes au total)
 }
 class ServiceSerresImpl
-class ServeurRmi {
-  + demarrer(service)
+class ServeurCentral {
+  + {static} main(args)
 }
 class ApiRest {
-  - routes : List<Route>
+  + handle(echange)
 }
 class ClientRmi {
   + {static} main(args)
@@ -21,9 +22,9 @@ class ClientRmi {
 class GestionnaireUtilisateurs {
   - utilisateurs : Map<String, Utilisateur>
   - sessions : Map<String, Session>
-  + connecter(nom, motDePasse) : Session
-  + verifier(jeton) : Session
-  + verifierAdministrateur(jeton) : Session
+  + connecter(nom, motDePasse) : Session {synchronized}
+  + verifier(jeton) : Session {synchronized}
+  + verifierAdministrateur(jeton) : Session {synchronized}
 }
 class GestionnaireInterventions {
   - equipes : List<String>
@@ -40,7 +41,7 @@ class Session {
   - expiration : LocalDateTime
 }
 class Utilisateur {
-  - sel, empreinte : String
+  - empreinte : String
 }
 enum Role {
   ADMINISTRATEUR
@@ -59,7 +60,8 @@ enum EtatIntervention {
 }
 Remote <|-- ServiceSerres
 ServiceSerres <|.. ServiceSerresImpl
-ServeurRmi --> ServiceSerres : publie
+UnicastRemoteObject <|-- ServiceSerresImpl
+ServeurCentral ..> ServiceSerresImpl : crée et publie\n(Naming.rebind)
 ClientRmi ..> ServiceSerres : appelle à distance
 ApiRest --> ServiceSerres
 ServiceSerresImpl --> GestionnaireUtilisateurs

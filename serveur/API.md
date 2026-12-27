@@ -29,7 +29,7 @@ Authorization: Bearer k3J...
 Exemple en JavaScript :
 
 ```js
-const reponse = await fetch("http://localhost:8080/api/serres", {
+const reponse = await fetch("/api/serres", {
   headers: { Authorization: "Bearer " + jeton }
 });
 const serres = await reponse.json();
@@ -136,15 +136,14 @@ Une erreur renvoie toujours `{"erreur": "explication"}`, à afficher à l'utilis
 | 400 | Demande incorrecte (champ manquant, date mal écrite, équipe inconnue) |
 | 401 | Pas connecté, ou session expirée : revenir à la page de connexion |
 | 403 | Rôle insuffisant |
-| 404 | Serre (aussi dans un filtre `serre=`), intervention ou adresse inconnue |
-| 405 | Mauvaise méthode HTTP |
+| 404 | Serre (aussi dans un filtre `serre=`), intervention, adresse ou méthode HTTP inconnue |
 | 409 | Impossible maintenant : équipe déjà occupée, ou étape déjà passée |
 
-`200` et `201` : réussi, avec une réponse JSON. `204` : réussi, sans contenu.
+`200` : réussi, avec une réponse JSON. `204` : réussi, sans contenu.
 
 ## Conseils
 
 - Pour les notifications, redemander `/api/serres` et `/api/alertes?ouvertes=true` toutes les 5 secondes : c'est le rythme des agents.
 - Pour les événements, garder la plus grande `reception` reçue et la donner dans `depuis` à la demande suivante. La borne est incluse : ne pas afficher deux fois un événement déjà reçu.
 - Pour signaler un changement d'état d'une intervention, comparer son `etat` avec celui de la réponse précédente.
-- Le serveur accepte les appels de n'importe quel site (`rest.origineAutorisee=*`). On peut mettre à la place l'adresse exacte de l'interface.
+- L'interface appelle `/api` sur sa propre adresse et Vite transmet au serveur (`vite.config.ts`). Le serveur n'a donc pas besoin de CORS.

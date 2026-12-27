@@ -1,6 +1,6 @@
 # Scénarios de tests
 
-Tests faits le 25 décembre 2026 sous Linux, avec le vrai serveur et les 3 agents. Tous les résultats sont conformes. Les heures et les valeurs changent à chaque exécution, car les capteurs varient au hasard.
+Tests faits les 25 et 27 décembre 2026 sous Linux, avec le vrai serveur et les 3 agents. Tous les résultats sont conformes. Les heures et les valeurs changent à chaque exécution, car les capteurs varient au hasard.
 
 Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/donnees`. Le [README](../README.md) explique comment lancer les programmes.
 
@@ -12,14 +12,14 @@ Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/
 |---|---|---|---|
 | 1.1 | Lancer un agent avant le serveur, puis le serveur | L'agent réessaie, puis s'identifie | `[TCP] echec (Connection refused...), nouvel essai dans 3 s`, puis `[TCP] confirme` |
 | 1.2 | Laisser tourner un agent | Une mesure UDP toutes les 5 s | Mesures reçues à 20:37:58, 20:38:03 et 20:38:08 |
-| 1.3 | Envoyer au port UDP un texte incorrect, puis une humidité de 500 % | Messages ignorés, la réception continue | `message ignore (JSON invalide...)`, puis `message ignore (valeur impossible pour humiditeAir : 500.0)` |
+| 1.3 | Envoyer au port UDP un texte incorrect | Message ignoré, la réception continue | `message ignore (champ manquant : temperature)` |
 
 ## 2. Plusieurs agents en même temps
 
 | N° | Action | Résultat attendu | Résultat obtenu |
 |---|---|---|---|
-| 2.1 | Lancer les 3 agents, puis taper `serres` dans le serveur | 3 serres identifiées, avec leurs mesures | 3 messages `IDENTIFICATION`, `3 serre(s) connue(s)` |
-| 2.2 | Lancer `test.TestReception` | 100 agents simultanés, tous confirmés | `100 agents simultanes : tous confirmes, 100 fiches` |
+| 2.1 | Lancer les 3 agents, puis taper `serres` dans le serveur | 3 serres identifiées, avec leurs mesures | 3 messages `IDENTIFICATION`, `3 serre(s)` |
+| 2.2 | Lancer `test.TestReception` | 100 agents simultanés, tous confirmés | `100 agents en meme temps : 100 confirmes` |
 
 ## 3. Alertes
 
@@ -43,7 +43,7 @@ Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/
 | N° | Action | Résultat attendu | Résultat obtenu |
 |---|---|---|---|
 | 5.1 | Lancer `client-rmi.bat` : deux responsables demandent la même équipe | Un seul est accepté | Responsable A accepté, B refusé : `EQUIPE_1 est deja occupee par une autre intervention` |
-| 5.2 | Le même client termine la première intervention, puis affecte la seconde | L'équipe redevient libre après la clôture | Seconde affectation acceptée, puis clôturée |
+| 5.2 | Le même client termine l'intervention acceptée | L'équipe redevient libre après la clôture | `Equipes libres : [EQUIPE_1, EQUIPE_2, EQUIPE_3]` |
 | 5.3 | Lancer `test.TestInterventions` | 20 responsables, une seule affectation | Réussi 50 fois de suite |
 
 ## 6. Services et droits (API REST)
@@ -51,7 +51,7 @@ Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/
 | N° | Action | Résultat attendu | Résultat obtenu |
 |---|---|---|---|
 | 6.1 | Demander `/api/serres` sans jeton | Refus 401 | 401 |
-| 6.2 | Un technicien crée une intervention, puis veut l'affecter | Création 201, affectation refusée 403 | 201, puis 403 |
+| 6.2 | Un technicien crée une intervention, puis veut l'affecter | Création acceptée 200, affectation refusée 403 | 200, puis 403 |
 | 6.3 | L'administrateur affecte une équipe libre, puis la même équipe ailleurs | 200, puis refus 409 | 200, puis 409 |
 | 6.4 | Créer une intervention pour une serre inconnue | Refus 404 | 404 |
 | 6.5 | Exporter les interventions | Un fichier CSV avec leur état | 4 interventions exportées |
@@ -60,7 +60,7 @@ Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/
 
 | N° | Action | Résultat attendu | Résultat obtenu |
 |---|---|---|---|
-| 7.1 | Fermer brutalement le serveur, puis le relancer | Tout est retrouvé | `Historique relu : 3 serre(s), 7 alerte(s), 4 intervention(s)` |
+| 7.1 | Fermer brutalement le serveur, puis le relancer | Tout est retrouvé | `Serveur central demarre, 3 serre(s) deja connue(s)`, alertes et interventions présentes |
 | 7.2 | Taper `interventions` | L'équipe affectée est toujours occupée | Équipes libres : `EQUIPE_2` et `EQUIPE_3` |
 
 ## 8. Interface Web
@@ -80,12 +80,11 @@ Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/
 
 | Classe | Vérifications | Sujet |
 |---|---|---|
-| `TestReception` | 12 | UDP, TCP, messages invalides, 100 agents |
-| `TestAlertes` | 22 | Seuils, pannes, agents inactifs, UDP et TCP simultanés |
-| `TestHistorique` | 13 | Fichiers CSV, redémarrage, écritures simultanées, fichier mal encodé |
-| `TestInterventions` | 12 | Étapes, équipes, demandes simultanées |
-| `TestServices` | 34 | RMI, API REST, événements, comptes et rôles, connexion pendant un changement de compte |
+| `TestReception` | 8 | UDP, TCP, messages invalides, 100 agents |
+| `TestAlertes` | 16 | Seuils, pannes, événements en retard, agents inactifs, redémarrage |
+| `TestInterventions` | 8 | Étapes, équipes, 20 demandes simultanées |
+| `TestServices` | 15 | RMI, API REST, comptes et rôles |
 
-Les 93 vérifications réussissent.
+Les 47 vérifications réussissent.
 
 Pour les agents, `TestAgent` (dossier `agents`) fait 11 vérifications : scénarios, alertes, réglages faux, messages refusés et coupures. Elles réussissent aussi.

@@ -14,7 +14,7 @@ loop jusqu'à recevoir une réponse
   a -> t : une ligne JSON
   t -> r : traiterEvenement(message)
   alt événement nouveau
-    r -> g : traiterEvenement(evenement)
+    r -> g : verifierValeur(id, capteur, valeur, date)
     r --> t : true
   else déjà reçu (doublon)
     r --> t : false

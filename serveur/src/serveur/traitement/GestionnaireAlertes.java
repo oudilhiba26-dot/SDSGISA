@@ -1,15 +1,14 @@
 package serveur.traitement;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
+import serveur.ConfigServeur;
 import serveur.commun.Alerte;
-import serveur.commun.Evenement;
+import serveur.commun.Heure;
 import serveur.commun.Mesure;
 import serveur.commun.StatutSerre;
 import serveur.commun.TypeAlerte;
@@ -18,148 +17,95 @@ import serveur.stockage.Historique;
 /**
  * Ouvre et ferme les alertes. Règle : une seule alerte ouverte par serre, type et capteur.
  *
- * Le même dépassement est vu deux fois : dans la mesure UDP et dans l'événement TCP.
- * Les méthodes sont synchronized pour que « vérifier qu'elle n'existe pas » et
- * « la créer » forment une seule opération, sinon on aurait deux alertes.
+ * Plusieurs threads l'utilisent. Les méthodes sont synchronized pour que « vérifier que l'alerte
+ * n'existe pas » et « la créer » forment une seule opération, sinon on aurait deux alertes.
  */
 public class GestionnaireAlertes {
-    private final Seuils seuils;
+    private final ConfigServeur config;
     private final Historique historique;
-
-    /** Toutes les alertes, par numéro. Une alerte fermée remplace sa version ouverte. */
-    private final Map<Integer, Alerte> toutes = new TreeMap<>();
-    /** Les alertes ouvertes seulement, pour les retrouver sans parcourir tout l'historique. */
-    private final Map<String, Alerte> ouvertes = new HashMap<>();
+    private final Map<Integer, Alerte> alertes = new TreeMap<>(); // par numéro
     private int dernierNumero = 0;
 
-    public GestionnaireAlertes(Seuils seuils, Historique historique) {
-        this.seuils = seuils;
+    /** Relit l'historique, pour retrouver les alertes d'avant l'arrêt du serveur. */
+    public GestionnaireAlertes(ConfigServeur config, Historique historique) {
+        this.config = config;
         this.historique = historique;
-    }
-
-    /** Retrouve les alertes d'avant l'arrêt du serveur. La numérotation continue. */
-    public synchronized void charger() throws IOException {
-        for (Alerte a : historique.relireAlertes()) {
-            toutes.put(a.getNumero(), a);
-            if (a.estOuverte()) {
-                ouvertes.put(cle(a.getSerreId(), a.getType(), a.getCapteur()), a);
-            }
+        for (Alerte a : historique.lireAlertes()) {
+            alertes.put(a.getNumero(), a);
             dernierNumero = Math.max(dernierNumero, a.getNumero());
         }
     }
 
-    /** Vérifie les trois capteurs d'une mesure reçue par UDP. */
     public synchronized void verifierMesure(Mesure m) {
         for (String capteur : Mesure.CAPTEURS) {
-            verifierValeur(m.getSerreId(), capteur, m.valeur(capteur), m.getDate());
+            verifierValeur(m.getSerreId(), capteur, m.getValeur(capteur), m.getDate());
         }
     }
 
-    /** valeur est null si le capteur est en panne. */
-    private void verifierValeur(String serreId, String capteur, Double valeur, LocalDateTime date) {
+    /** Ouvre ou ferme les alertes d'un capteur selon sa valeur. null veut dire que le capteur est en panne. */
+    public synchronized void verifierValeur(String serreId, String capteur, Double valeur, LocalDateTime date) {
         if (valeur == null) {
             ouvrir(serreId, TypeAlerte.CAPTEUR_DEFAILLANT, capteur, "le capteur ne repond plus", date);
-            return; // sans valeur, on ne sait rien des seuils : une alerte de seuil reste ouverte
+            return;
         }
         fermer(serreId, TypeAlerte.CAPTEUR_DEFAILLANT, capteur, date);
-        if (seuils.estHorsSeuils(serreId, capteur, valeur)) {
-            ouvrir(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, decrire(serreId, capteur, valeur), date);
-        } else if (seuils.estRevenueNormale(serreId, capteur, valeur)) {
+
+        double min = config.seuil(serreId, capteur, "min");
+        double max = config.seuil(serreId, capteur, "max");
+        double marge = config.decimal("seuil.margeRetour");
+        if (valeur < min || valeur > max) {
+            ouvrir(serreId, TypeAlerte.SEUIL_DEPASSE, capteur,
+                    "valeur " + valeur + ", seuils " + min + " a " + max, date);
+        } else if (valeur >= min + marge && valeur <= max - marge) {
+            // La marge évite d'ouvrir et de fermer sans arrêt une alerte quand la valeur reste proche du seuil
             fermer(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, date);
         }
     }
 
-    /** Traite un événement reçu par TCP. */
-    public synchronized void traiterEvenement(Evenement e) {
-        String serreId = e.getSerreId();
-        String capteur = e.getCapteur();
-        LocalDateTime date = e.getDate();
-        switch (e.getType()) {
-            case DEPASSEMENT_SEUIL:
-                if (depasseVraiment(serreId, capteur, e.getValeur())) {
-                    ouvrir(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, decrire(serreId, capteur, e.getValeur()), date);
-                }
-                break;
-            case RETOUR_NORMAL:
-                fermerSiPlusRecent(serreId, TypeAlerte.SEUIL_DEPASSE, capteur, date);
-                break;
-            case CAPTEUR_DEFAILLANT:
-                ouvrir(serreId, TypeAlerte.CAPTEUR_DEFAILLANT, capteur, "le capteur ne repond plus", date);
-                break;
-            case CAPTEUR_REPARE:
-                fermerSiPlusRecent(serreId, TypeAlerte.CAPTEUR_DEFAILLANT, capteur, date);
-                break;
-            default:
-                break; // IDENTIFICATION et EVENEMENT_CONFIGURE ne sont pas des alertes
-        }
+    public synchronized void signalerInactif(String serreId) {
+        ouvrir(serreId, TypeAlerte.AGENT_INACTIF, null, "l'agent n'envoie plus rien", Heure.maintenant());
     }
 
-    /**
-     * Les seuils du serveur font foi : si l'agent a d'autres seuils, son événement reste
-     * dans l'historique mais n'ouvre pas de fausse alerte.
-     */
-    private boolean depasseVraiment(String serreId, String capteur, Double valeur) {
-        return valeur != null && Mesure.estPossible(capteur, valeur) && seuils.estHorsSeuils(serreId, capteur, valeur);
-    }
-
-    /** Appelée régulièrement par SurveillantAgents, avec l'heure du serveur. */
-    public synchronized void signalerActivite(String serreId, boolean inactif, LocalDateTime date) {
-        if (inactif) {
-            ouvrir(serreId, TypeAlerte.AGENT_INACTIF, null, "l'agent n'envoie plus rien", date);
-        } else {
-            fermer(serreId, TypeAlerte.AGENT_INACTIF, null, date);
-        }
+    public synchronized void signalerActif(String serreId, LocalDateTime date) {
+        fermer(serreId, TypeAlerte.AGENT_INACTIF, null, date);
     }
 
     private void ouvrir(String serreId, TypeAlerte type, String capteur, String message, LocalDateTime date) {
         if (trouverOuverte(serreId, type, capteur) == null) {
-            Alerte alerte = new Alerte(++dernierNumero, serreId, type, capteur, message, date);
-            toutes.put(alerte.getNumero(), alerte);
-            ouvertes.put(cle(serreId, type, capteur), alerte);
-            historique.enregistrerAlerte(alerte);
-            System.out.println("[ALERTE] ouverte  " + alerte);
+            dernierNumero++;
+            enregistrer(new Alerte(dernierNumero, serreId, type, capteur, message, date, null));
         }
     }
 
+    /** Un ancien événement, arrivé en retard, ne doit pas fermer une alerte plus récente que lui. */
     private void fermer(String serreId, TypeAlerte type, String capteur, LocalDateTime date) {
         Alerte ouverte = trouverOuverte(serreId, type, capteur);
-        if (ouverte != null) {
-            Alerte fermee = ouverte.fermer(date);
-            toutes.put(fermee.getNumero(), fermee);
-            ouvertes.remove(cle(serreId, type, capteur));
-            historique.enregistrerAlerte(fermee);
-            System.out.println("[ALERTE] fermee   " + fermee);
+        if (ouverte != null && !date.isBefore(ouverte.getDebut())) {
+            enregistrer(ouverte.fermer(date));
         }
     }
 
-    /**
-     * Après une coupure, un ancien « retour à la normale » peut arriver en retard.
-     * Il ne doit pas fermer une alerte qui a commencé après lui.
-     */
-    private void fermerSiPlusRecent(String serreId, TypeAlerte type, String capteur, LocalDateTime date) {
-        Alerte ouverte = trouverOuverte(serreId, type, capteur);
-        if (ouverte != null && !date.isBefore(ouverte.getDebut())) {
-            fermer(serreId, type, capteur, date);
-        }
+    private void enregistrer(Alerte a) {
+        alertes.put(a.getNumero(), a);
+        historique.enregistrerAlerte(a);
+        System.out.println("[ALERTE] " + a);
     }
 
     private Alerte trouverOuverte(String serreId, TypeAlerte type, String capteur) {
-        return ouvertes.get(cle(serreId, type, capteur));
+        for (Alerte a : alertes.values()) {
+            // Objects.equals accepte null : une alerte d'inactivité n'a pas de capteur
+            if (a.estOuverte() && a.getSerreId().equals(serreId) && a.getType() == type
+                    && Objects.equals(a.getCapteur(), capteur)) {
+                return a;
+            }
+        }
+        return null;
     }
 
-    private static String cle(String serreId, TypeAlerte type, String capteur) {
-        return type + "/" + capteur + "/" + serreId;
-    }
-
-    private String decrire(String serreId, String capteur, double valeur) {
-        return String.format(Locale.US, "valeur %.1f, seuils %.1f a %.1f", valeur,
-                seuils.min(serreId, capteur), seuils.max(serreId, capteur));
-    }
-
-    public synchronized StatutSerre statut(String serreId) {
+    public synchronized StatutSerre calculerStatut(String serreId) {
         StatutSerre statut = StatutSerre.NORMAL;
-        for (Alerte a : ouvertes.values()) {
-            if (a.getSerreId().equals(serreId)) {
+        for (Alerte a : alertes.values()) {
+            if (a.estOuverte() && a.getSerreId().equals(serreId)) {
                 if (a.getType() == TypeAlerte.AGENT_INACTIF) {
                     return StatutSerre.INACTIF;
                 }
@@ -169,8 +115,8 @@ public class GestionnaireAlertes {
         return statut;
     }
 
-    /** Renvoie une copie : l'appelant peut la parcourir pendant que d'autres threads ajoutent des alertes. */
+    /** Renvoie une copie de la liste : l'appelant peut la parcourir pendant que d'autres threads la modifient. */
     public synchronized List<Alerte> lister() {
-        return new ArrayList<>(toutes.values());
+        return new ArrayList<>(alertes.values());
     }
 }

@@ -30,7 +30,7 @@ Agents (un programme par serre)              Serveur central              Utilis
 
 **Interface Web.** Se connecter sur http://localhost:5173 avec un des comptes ci-dessous. Elle affiche les serres, leurs mesures, les alertes et les notifications, et permet de gérer les interventions. Plus de détails dans [interface-web/README.md](interface-web/README.md).
 
-**Fenêtre du serveur.** Elle affiche les messages reçus. Commandes : `serres`, `alertes`, `interventions`, `historique SERRE_01`, `quitter`.
+**Fenêtre du serveur.** Elle affiche les messages reçus. Commandes : `serres`, `alertes`, `interventions`, `quitter`.
 
 **Fenêtre d'un agent.** Elle sert à provoquer une situation :
 
@@ -64,7 +64,6 @@ Dans le dossier `serveur`, après la compilation :
 ```
 java -cp out test.TestReception
 java -cp out test.TestAlertes
-java -cp out test.TestHistorique
 java -cp out test.TestInterventions
 java -cp out test.TestServices
 ```
@@ -79,22 +78,37 @@ Les tests à montrer en démonstration sont dans [docs/scenarios-de-tests.md](do
 |---|---|
 | `agents` | Les agents de surveillance |
 | `serveur/src/serveur` | Le démarrage du serveur, sa configuration et sa console |
-| `serveur/src/serveur/acces` | Réception UDP et TCP, API REST, publication RMI |
-| `serveur/src/serveur/services` | Les services communs à REST et à RMI, avec la vérification des droits |
-| `serveur/src/serveur/traitement` | Les règles : serres, alertes, interventions, comptes, agents inactifs |
+| `serveur/src/serveur/acces` | Réception UDP et TCP, API REST |
+| `serveur/src/serveur/traitement` | Les règles : serres, alertes, interventions, comptes, agents inactifs, et l'objet distant RMI |
 | `serveur/src/serveur/stockage` | L'historique dans les fichiers CSV |
-| `serveur/src/serveur/commun` | L'interface RMI et les objets échangés |
-| `serveur/src/serveur/json` | Lecture et écriture du JSON |
+| `serveur/src/serveur/commun` | L'interface RMI, les objets échangés, le JSON et le CSV |
 | `serveur/src/client` | Le client RMI de démonstration |
 | `serveur/src/test` | Les tests automatiques |
 | `interface-web` | L'interface Web (React et TypeScript) |
 | `docs` | Scénarios de tests et diagrammes UML |
 
+## Comprendre ou refaire le serveur
+
+Lire les classes dans cet ordre. Chaque étape peut être écrite et essayée avant la suivante.
+
+| Étape | Classes | Notion du cours |
+|---|---|---|
+| 1. Les objets | `Mesure`, `Serre`, `Evenement`, `Message` | Classes simples, `Serializable` |
+| 2. Recevoir les mesures | `RecepteurUDP`, `RegistreSerres` | `DatagramSocket` (TP5), `synchronized` (TP2) |
+| 3. Recevoir les événements | `RecepteurTCP`, `ClientHandler` | `ServerSocket`, un thread par client (TP3) |
+| 4. Les alertes | `Alerte`, `GestionnaireAlertes`, `SurveillantAgents` | Section critique, `Thread.sleep` |
+| 5. L'historique | `Csv`, `FichierCsv`, `Historique` | Flux `java.io`, `synchronized` |
+| 6. Les interventions | `Intervention`, `GestionnaireInterventions` | Même problème que l'exercice des tickets |
+| 7. RMI | `ServiceSerres`, `ServiceSerresImpl`, `ClientRmi` | `Remote`, `UnicastRemoteObject`, `Naming` (TP6) |
+| 8. Les comptes et REST | `GestionnaireUtilisateurs`, `Json`, `ApiRest` | HTTP (TP3), un thread par requête |
+
+`ServeurCentral` crée tous les objets et démarre les threads : c'est la classe à montrer en premier au professeur.
+
 ## Problèmes fréquents
 
 | Message | Solution |
 |---|---|
-| `port UDP 5000 indisponible` | Un autre serveur est déjà lancé : le fermer |
+| `Demarrage impossible : Address already in use` | Un autre serveur est déjà lancé : le fermer |
 | `[TCP] echec` dans un agent | Le serveur n'est pas lancé. L'agent réessaie seul toutes les 3 secondes |
 | `javac` n'est pas reconnu | Installer un JDK et ajouter son dossier `bin` à la variable `PATH` |
 | `npm` n'est pas reconnu | Installer Node.js, puis ouvrir un nouveau terminal |
