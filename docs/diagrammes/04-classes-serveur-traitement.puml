@@ -6,7 +6,10 @@ class RecepteurUDP {
 }
 class RecepteurTCP {
   - serveur : ServerSocket
-  - groupe : ExecutorService
+  - clients : List<Thread>
+}
+class ClientHandler {
+  - socket : Socket
 }
 class SurveillantAgents {
   - delaiMs : int
@@ -53,9 +56,11 @@ class Alerte {
 }
 Runnable <|.. RecepteurUDP
 Runnable <|.. RecepteurTCP
+Runnable <|.. ClientHandler
 Runnable <|.. SurveillantAgents
 RecepteurUDP --> RegistreSerres
-RecepteurTCP --> RegistreSerres
+RecepteurTCP ..> ClientHandler : un thread\npar client
+ClientHandler --> RegistreSerres
 SurveillantAgents --> RegistreSerres
 SurveillantAgents --> GestionnaireAlertes
 RegistreSerres *-- "0..*" EtatSerre

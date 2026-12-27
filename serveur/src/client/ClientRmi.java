@@ -1,8 +1,9 @@
 package client;
 
+import java.net.MalformedURLException;
+import java.rmi.Naming;
 import java.rmi.NotBoundException;
 import java.rmi.RemoteException;
-import java.rmi.registry.LocateRegistry;
 import java.util.List;
 import serveur.commun.Alerte;
 import serveur.commun.FicheSerre;
@@ -25,8 +26,8 @@ public class ClientRmi {
         }
         try {
             // Le service s'utilise comme un objet local, mais ses méthodes s'exécutent sur le serveur
-            ServiceSerres service = (ServiceSerres) LocateRegistry
-                    .getRegistry(args[0], Integer.parseInt(args[1])).lookup(ServiceSerres.NOM);
+            ServiceSerres service = (ServiceSerres) Naming.lookup(
+                    "rmi://" + args[0] + ":" + args[1] + "/" + ServiceSerres.NOM);
             Session session = service.connecter(args[2], args[3]);
             System.out.println("Connecte : " + session.getNom() + " (" + session.getRole() + ")");
             String serreId = consulter(service, session.getJeton());
@@ -35,6 +36,8 @@ public class ClientRmi {
                 demontrerConcurrence(service, session.getJeton(), serreId);
             }
             service.deconnecter(session.getJeton());
+        } catch (MalformedURLException e) {
+            System.out.println("Adresse ou port incorrect : " + e.getMessage());
         } catch (RemoteException | NotBoundException e) {
             System.out.println("Serveur RMI inaccessible : " + e.getMessage());
         } catch (RuntimeException e) {

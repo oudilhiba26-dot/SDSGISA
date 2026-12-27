@@ -1,5 +1,7 @@
 package serveur.acces;
 
+import java.io.IOException;
+import java.rmi.Naming;
 import java.rmi.NoSuchObjectException;
 import java.rmi.Remote;
 import java.rmi.RemoteException;
@@ -21,9 +23,10 @@ public class ServeurRmi {
         this.annuaire = LocateRegistry.createRegistry(port);
     }
 
-    public void demarrer(ServiceSerres nouveauService) throws RemoteException {
+    public void demarrer(ServiceSerres nouveauService) throws IOException {
         service = nouveauService;
-        annuaire.rebind(ServiceSerres.NOM, UnicastRemoteObject.exportObject(nouveauService, port));
+        Naming.rebind("rmi://localhost:" + port + "/" + ServiceSerres.NOM,
+                UnicastRemoteObject.exportObject(nouveauService, port));
     }
 
     public void arreter() {

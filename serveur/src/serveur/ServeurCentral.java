@@ -68,7 +68,7 @@ public class ServeurCentral {
         int portRest = port(config, "rest.port");
         RecepteurUDP udp = ouvrir("UDP " + portUdp, () -> new RecepteurUDP(portUdp, registre));
         RecepteurTCP tcp = ouvrir("TCP " + portTcp, () -> new RecepteurTCP(portTcp,
-                config.entier("tcp.nombreThreads", 1, 1000), config.entier("tcp.delaiLectureMs", 1, 60000), registre));
+                config.entier("tcp.delaiLectureMs", 1, 60000), registre));
         ServeurRmi rmi = ouvrir("RMI " + portRmi, () -> new ServeurRmi(portRmi, config.texte("rmi.hote")));
         ApiRest rest = ouvrir("REST " + portRest, () -> new ApiRest(portRest,
                 config.entier("rest.nombreThreads", 1, 1000), config.texte("rest.origineAutorisee"), service));

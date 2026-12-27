@@ -15,12 +15,13 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.rmi.registry.LocateRegistry;
+import java.rmi.Naming;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import serveur.acces.ApiRest;
 import serveur.acces.ServeurRmi;
 import serveur.commun.AccesRefuseException;
@@ -28,6 +29,7 @@ import serveur.commun.AuthentificationException;
 import serveur.commun.Evenement;
 import serveur.commun.Role;
 import serveur.commun.ServiceSerres;
+import serveur.commun.Session;
 import serveur.commun.Statistiques;
 import serveur.commun.StatutSerre;
 import serveur.commun.TypeExport;
@@ -66,7 +68,7 @@ public class TestServices {
         rest = new ApiRest(0, 4, "*", service);
         rest.demarrer();
         try {
-            distant = (ServiceSerres) LocateRegistry.getRegistry("localhost", portRmi).lookup(ServiceSerres.NOM);
+            distant = (ServiceSerres) Naming.lookup("rmi://localhost:" + portRmi + "/" + ServiceSerres.NOM);
             connexionEtRoles();
             rechercheRmi();
             statistiquesEtExport();
@@ -78,6 +80,7 @@ public class TestServices {
             interventionsRest();
             erreursRest();
             comptes();
+            connexionPendantChangement();
             comptesInitiaux();
         } finally {
             rest.arreter();
@@ -267,6 +270,32 @@ public class TestServices {
         verifier("apres un redemarrage : le nouveau mot de passe est garde",
                 apresRedemarrage.connecter("tech", "change99") != null
                         && lance(AuthentificationException.class, () -> apresRedemarrage.connecter("tech", "tech123")));
+    }
+
+    /** Le compte change pendant que quelqu'un se connecte : la session de l'ancien rôle ne doit pas rester. */
+    private static void connexionPendantChangement() throws Exception {
+        int anciennesSessions = 0;
+        for (int i = 0; i < 20; i++) {
+            distant.enregistrerUtilisateur(admin, "croise", "ancien99", Role.ADMINISTRATEUR);
+            AtomicReference<Session> ancienne = new AtomicReference<>();
+            int attenteMs = 2 * i; // pour croiser les deux actions à des moments différents
+            Thread connexion = new Thread(() -> {
+                try {
+                    Thread.sleep(attenteMs);
+                    ancienne.set(distant.connecter("croise", "ancien99"));
+                } catch (Exception e) {
+                    // refus normal : le mot de passe a déjà changé
+                }
+            });
+            connexion.start();
+            distant.enregistrerUtilisateur(admin, "croise", "nouveau99", Role.TECHNICIEN);
+            connexion.join();
+            if (ancienne.get() != null && !lance(AuthentificationException.class,
+                    () -> distant.listerUtilisateurs(ancienne.get().getJeton()))) {
+                anciennesSessions++;
+            }
+        }
+        verifier("comptes : aucune ancienne session apres une connexion pendant le changement", anciennesSessions == 0);
     }
 
     private static void comptesInitiaux() throws Exception {
