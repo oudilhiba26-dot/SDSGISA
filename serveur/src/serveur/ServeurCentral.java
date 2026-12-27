@@ -42,9 +42,10 @@ public class ServeurCentral {
                 config.liste("utilisateurs.initiaux"), config.entier("utilisateurs.dureeSessionMinutes"), historique);
 
         // 2. Les threads qui parlent avec les agents, et celui qui surveille leur silence
-        new Thread(new RecepteurUDP(config.entier("serveur.portUDP"), registre)).start();
-        new Thread(new RecepteurTCP(config.entier("serveur.portTCP"), registre)).start();
-        new Thread(new SurveillantAgents(registre, alertes, config.entier("inactivite.delaiSecondes"))).start();
+        new Thread(new RecepteurUDP(config.entier("serveur.portUDP"), registre), "udp").start();
+        new Thread(new RecepteurTCP(config.entier("serveur.portTCP"), registre), "tcp").start();
+        new Thread(new SurveillantAgents(registre, alertes, config.entier("inactivite.delaiSecondes")),
+                "surveillance").start();
 
         // 3. Les services pour les utilisateurs : le même objet pour RMI et pour REST
         System.setProperty("java.rmi.server.hostname", config.texte("rmi.hote"));

@@ -1,10 +1,13 @@
 package serveur.stockage;
 
 import serveur.commun.Csv;
+import serveur.commun.ObjetCsv;
 import serveur.commun.Role;
 
 /** Un compte. On ne garde jamais le mot de passe, seulement son empreinte. */
-public class Utilisateur {
+public class Utilisateur implements ObjetCsv {
+    public static final String COLONNES = "nom;role;empreinte";
+
     private final String nom;
     private final Role role;
     private final String empreinte;
@@ -27,6 +30,7 @@ public class Utilisateur {
         return empreinte;
     }
 
+    @Override
     public String toCsv() {
         return Csv.ligne(nom, role, empreinte);
     }

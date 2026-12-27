@@ -8,6 +8,8 @@ import java.util.Map;
 
 /** Les valeurs des trois capteurs d'une serre à un instant donné. */
 public class Mesure implements ObjetJson, ObjetCsv, Serializable {
+    public static final String COLONNES = "reception;date;serreId;temperature;humiditeAir;humiditeSol";
+
     public static final List<String> CAPTEURS = Arrays.asList("temperature", "humiditeAir", "humiditeSol");
 
     private final LocalDateTime reception; // heure du serveur

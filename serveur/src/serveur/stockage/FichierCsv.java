@@ -27,10 +27,6 @@ public class FichierCsv {
         }
     }
 
-    public String getColonnes() {
-        return colonnes;
-    }
-
     /** true dans FileWriter veut dire : ajouter à la fin, sans effacer le fichier. */
     public synchronized void ajouter(String ligne) {
         try (FileWriter sortie = new FileWriter(fichier, StandardCharsets.UTF_8, true)) {

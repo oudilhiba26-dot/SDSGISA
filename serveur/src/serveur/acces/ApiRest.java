@@ -33,7 +33,7 @@ public class ApiRest implements HttpHandler {
         this.service = service;
         this.serveur = HttpServer.create(new InetSocketAddress(port), 0);
         serveur.createContext("/", this);
-        serveur.setExecutor(tache -> new Thread(tache).start()); // un thread par requête, comme pour TCP
+        serveur.setExecutor(tache -> new Thread(tache, "rest").start()); // un thread par requête, comme pour TCP
     }
 
     public void demarrer() {

@@ -1,8 +1,9 @@
 package serveur.commun;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
-/** Écrit une ligne de fichier CSV. */
+/** Écrit du CSV. */
 public class Csv {
 
     /** Les valeurs sont séparées par des ; et null donne une case vide. */
@@ -15,6 +16,15 @@ public class Csv {
             ligne += texte(valeurs[i]);
         }
         return ligne;
+    }
+
+    /** Le contenu d'un fichier CSV : les noms de colonnes, puis une ligne par objet. */
+    public static String fichier(String colonnes, List<? extends ObjetCsv> objets) {
+        StringBuilder csv = new StringBuilder(colonnes + "\n");
+        for (ObjetCsv objet : objets) {
+            csv.append(objet.toCsv()).append("\n");
+        }
+        return csv.toString();
     }
 
     private static String texte(Object valeur) {

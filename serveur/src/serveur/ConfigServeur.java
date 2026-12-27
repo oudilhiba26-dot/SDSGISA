@@ -12,15 +12,27 @@ import serveur.commun.Mesure;
 public class ConfigServeur {
     private final Properties props = new Properties();
 
-    /** Les seuils sont vérifiés tout de suite, et non à la première mesure. */
+    /** Les réglages sont vérifiés tout de suite, et non à la première mesure. */
     public ConfigServeur(String chemin) throws IOException {
         try (FileReader lecteur = new FileReader(chemin, StandardCharsets.UTF_8)) {
             props.load(lecteur);
         }
         decimal("seuil.margeRetour");
         for (String capteur : Mesure.CAPTEURS) {
-            decimal("seuil." + capteur + ".min");
-            decimal("seuil." + capteur + ".max");
+            verifierSeuils("", capteur);
+        }
+        for (String cle : props.stringPropertyNames()) {
+            String[] morceaux = cle.split("\\."); // seuil, SERRE_02, temperature, max
+            if (morceaux.length == 4 && morceaux[0].equals("seuil")) {
+                verifierSeuils(morceaux[1], morceaux[2]);
+            }
+        }
+    }
+
+    private void verifierSeuils(String serreId, String capteur) {
+        if (seuil(serreId, capteur, "min") >= seuil(serreId, capteur, "max")) {
+            throw new IllegalArgumentException("le seuil min doit etre plus petit que le seuil max : "
+                    + capteur + " " + serreId);
         }
     }
 
@@ -32,12 +44,21 @@ public class ConfigServeur {
         return valeur.trim();
     }
 
+    /** Un port ou une durée : toujours plus grand que 0. */
     public int entier(String cle) {
-        return Integer.parseInt(texte(cle));
+        String texte = texte(cle);
+        if (!texte.matches("[0-9]{1,9}") || Integer.parseInt(texte) == 0) {
+            throw new IllegalArgumentException(cle + " doit etre un nombre entier positif : " + texte);
+        }
+        return Integer.parseInt(texte);
     }
 
     public double decimal(String cle) {
-        return Double.parseDouble(texte(cle));
+        String texte = texte(cle);
+        if (!texte.matches("-?[0-9]+(\\.[0-9]+)?")) {
+            throw new IllegalArgumentException(cle + " doit etre un nombre, avec un point : " + texte);
+        }
+        return Double.parseDouble(texte);
     }
 
     /** Des valeurs séparées par des virgules. */

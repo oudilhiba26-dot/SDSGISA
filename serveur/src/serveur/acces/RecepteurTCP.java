@@ -20,7 +20,7 @@ public class RecepteurTCP implements Runnable {
         while (true) {
             try {
                 Socket socket = serveur.accept(); // bloque jusqu'à la connexion d'un agent
-                new Thread(new ClientHandler(socket, registre)).start();
+                new Thread(new ClientHandler(socket, registre), "client-tcp").start();
             } catch (IOException e) {
                 System.out.println("[TCP] erreur de connexion : " + e.getMessage());
             }

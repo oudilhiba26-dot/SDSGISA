@@ -24,12 +24,4 @@ public class Heure {
             throw new IllegalArgumentException("date invalide : " + texte);
         }
     }
-
-    /** Vrai si la date est dans la période. Une borne null veut dire « sans limite ». */
-    public static boolean estEntre(LocalDateTime date, LocalDateTime depuis, LocalDateTime jusqua) {
-        if (depuis != null && date.isBefore(depuis)) {
-            return false;
-        }
-        return jusqua == null || !date.isAfter(jusqua);
-    }
 }

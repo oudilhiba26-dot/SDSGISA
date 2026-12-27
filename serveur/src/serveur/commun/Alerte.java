@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 /** Une alerte sur une serre. Elle est ouverte tant que fin vaut null. */
 public class Alerte implements ObjetJson, ObjetCsv, Serializable {
+    public static final String COLONNES = "numero;serreId;type;capteur;message;debut;fin";
+
     private final int numero;
     private final String serreId;
     private final TypeAlerte type;
