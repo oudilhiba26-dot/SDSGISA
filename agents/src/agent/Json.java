@@ -11,10 +11,10 @@ public class Json {
     /** Message UDP : exactement le format donné dans le sujet. */
     public static String mesure(Serre s) {
         return "{"
-                + "\"serreId\":" + texte(s.id) + ","
-                + "\"temperature\":" + nombre(s.temperature.lire()) + ","
-                + "\"humiditeAir\":" + nombre(s.humiditeAir.lire()) + ","
-                + "\"humiditeSol\":" + nombre(s.humiditeSol.lire()) + ","
+                + "\"serreId\":" + texte(s.getId()) + ","
+                + "\"temperature\":" + nombre(s.getTemperature().lire()) + ","
+                + "\"humiditeAir\":" + nombre(s.getHumiditeAir().lire()) + ","
+                + "\"humiditeSol\":" + nombre(s.getHumiditeSol().lire()) + ","
                 + "\"timestamp\":" + texte(maintenant())
                 + "}";
     }
@@ -23,10 +23,10 @@ public class Json {
     public static String identification(Serre s) {
         return "{"
                 + "\"type\":" + texte(TypeEvenement.IDENTIFICATION.name()) + ","
-                + "\"serreId\":" + texte(s.id) + ","
-                + "\"nom\":" + texte(s.nom) + ","
-                + "\"site\":" + texte(s.site) + ","
-                + "\"surface\":" + nombre(s.surface) + ","
+                + "\"serreId\":" + texte(s.getId()) + ","
+                + "\"nom\":" + texte(s.getNom()) + ","
+                + "\"site\":" + texte(s.getSite()) + ","
+                + "\"surface\":" + nombre(s.getSurface()) + ","
                 + "\"timestamp\":" + texte(maintenant())
                 + "}";
     }
