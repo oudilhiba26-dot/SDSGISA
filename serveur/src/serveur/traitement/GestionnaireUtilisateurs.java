@@ -21,7 +21,12 @@ import serveur.commun.Session;
 import serveur.stockage.Historique;
 import serveur.stockage.Utilisateur;
 
-/** Les comptes, les connexions et la vérification des rôles. */
+/**
+ * Les comptes, les connexions et la vérification des rôles.
+ *
+ * Changer un compte et ouvrir une session sont synchronized : sinon, une connexion faite pendant
+ * le changement pourrait garder l'ancien rôle. Le calcul lent de l'empreinte reste hors du verrou.
+ */
 public class GestionnaireUtilisateurs {
     private static final int ITERATIONS = 100_000;
     private static final int LONGUEUR_MOT_DE_PASSE_MIN = 6;
@@ -60,7 +65,7 @@ public class GestionnaireUtilisateurs {
         enregistrer(creer(nom, motDePasse, role));
     }
 
-    private void enregistrer(Utilisateur u) {
+    private synchronized void enregistrer(Utilisateur u) {
         utilisateurs.put(u.getNom(), u);
         historique.enregistrerUtilisateur(u);
         sessions.values().removeIf(s -> s.getNom().equals(u.getNom())); // l'ancien mot de passe ne sert plus
@@ -87,6 +92,14 @@ public class GestionnaireUtilisateurs {
         if (u == null || motDePasse == null || !MessageDigest.isEqual(
                 empreinte(motDePasse, u.getSel()).getBytes(), u.getEmpreinte().getBytes())) {
             throw new AuthentificationException("nom ou mot de passe incorrect");
+        }
+        return ouvrirSession(u);
+    }
+
+    /** Refuse si le compte a changé depuis la vérification du mot de passe. */
+    private synchronized Session ouvrirSession(Utilisateur u) {
+        if (utilisateurs.get(u.getNom()) != u) {
+            throw new AuthentificationException("le compte vient de changer, se connecter a nouveau");
         }
         LocalDateTime maintenant = LocalDateTime.now();
         sessions.values().removeIf(s -> s.getExpiration().isBefore(maintenant));

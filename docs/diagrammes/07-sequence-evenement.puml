@@ -3,12 +3,14 @@
 hide footbox
 participant "Agent\n:SimulateurCapteurs" as s
 participant "Agent\n:EmetteurTCP" as a
-participant ":RecepteurTCP" as t
+participant ":RecepteurTCP" as p
+participant ":ClientHandler" as t
 participant ":RegistreSerres" as r
 participant ":GestionnaireAlertes" as g
 s ->> a : dépôt dans fileEvenements
 loop jusqu'à recevoir une réponse
-  a -> t : connexion TCP
+  a -> p : connexion TCP
+  p ->> t : nouveau thread
   a -> t : une ligne JSON
   t -> r : traiterEvenement(message)
   alt événement nouveau

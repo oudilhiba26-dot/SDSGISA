@@ -84,8 +84,8 @@ Avant de commencer : arrêter le serveur et les agents, puis supprimer `serveur/
 | `TestAlertes` | 22 | Seuils, pannes, agents inactifs, UDP et TCP simultanés |
 | `TestHistorique` | 13 | Fichiers CSV, redémarrage, écritures simultanées, fichier mal encodé |
 | `TestInterventions` | 12 | Étapes, équipes, demandes simultanées |
-| `TestServices` | 33 | RMI, API REST, événements, comptes et rôles |
+| `TestServices` | 34 | RMI, API REST, événements, comptes et rôles, connexion pendant un changement de compte |
 
-Les 92 vérifications réussissent.
+Les 93 vérifications réussissent.
 
 Pour les agents, `TestAgent` (dossier `agents`) fait 11 vérifications : scénarios, alertes, réglages faux, messages refusés et coupures. Elles réussissent aussi.

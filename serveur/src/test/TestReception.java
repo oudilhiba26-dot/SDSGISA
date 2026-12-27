@@ -36,7 +36,7 @@ public class TestReception {
     public static void main(String[] args) throws Exception {
         registre = new ServeurDeTest(ServeurDeTest.nouveauDossier()).registre;
         udp = new RecepteurUDP(0, registre);
-        tcp = new RecepteurTCP(0, 10, 1000, registre);
+        tcp = new RecepteurTCP(0, 1000, registre);
         new Thread(udp).start();
         new Thread(tcp).start();
         try {
@@ -110,14 +110,17 @@ public class TestReception {
         verifier("100 agents simultanes : tous confirmes, 100 fiches", tousOk && nombre == 100);
     }
 
-    /** Des connexions qui n'envoient rien occupent tous les threads : elles doivent être coupées. */
+    /** Des connexions qui n'envoient rien ne doivent pas faire attendre les autres agents. */
     private static void agentsMuets() throws Exception {
         List<Socket> muets = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             muets.add(new Socket("localhost", tcp.getPort()));
         }
-        verifier("le serveur repond encore apres 10 connexions muettes",
-                "OK".equals(envoyerTcp(identification("S2", "Serre B"))));
+        long debut = System.nanoTime();
+        boolean ok = "OK".equals(envoyerTcp(identification("S2", "Serre B")));
+        long dureeMs = (System.nanoTime() - debut) / 1_000_000;
+        // Chaque connexion muette est coupée après 1000 ms : la réponse doit arriver avant
+        verifier("le serveur repond sans attendre malgre 10 connexions muettes", ok && dureeMs < 1000);
         for (Socket muet : muets) {
             muet.close();
         }
