@@ -10,9 +10,8 @@ class ConfigAgent {
   + decimal(cle) : double
 }
 class Serre {
-  ~ id, nom, site : String
-  ~ surface : double
-  ~ fileEvenements : BlockingQueue<String>
+  - id, nom, site : String
+  - surface : double
   - finCoupure : long {volatile}
   + publier(type, capteur, message)
   + changerPanne(capteur, panne)
@@ -27,10 +26,16 @@ class Capteur {
   + verifierSeuils() : TypeEvenement {synchronized}
   + lire() : Double {synchronized}
 }
+class FileEvenements {
+  - evenements : LinkedList<String>
+  + deposer(evenement) {synchronized}
+  + prendre() : String {synchronized}
+}
 interface Runnable
 class SimulateurCapteurs
 class EmetteurUDP
 class EmetteurTCP
+class IncidentsProgrammes
 class Json {
   + {static} mesure(serre)
   + {static} identification(serre)
@@ -49,10 +54,13 @@ AgentSerre ..> Serre : crée
 Runnable <|.. SimulateurCapteurs
 Runnable <|.. EmetteurUDP
 Runnable <|.. EmetteurTCP
+Runnable <|.. IncidentsProgrammes
 SimulateurCapteurs --> Serre
 EmetteurUDP --> Serre
 EmetteurTCP --> Serre
+IncidentsProgrammes --> Serre
 Serre *-- "3" Capteur
+Serre *-- FileEvenements
 Capteur .right.> TypeEvenement
 Serre .left.> Json
 EmetteurUDP ..> Json
