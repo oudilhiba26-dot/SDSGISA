@@ -27,10 +27,6 @@ Si le serveur est sur une autre machine ou un autre port (`rest.port`), changer 
 
 L'API est décrite dans [serveur/API.md](../serveur/API.md). Si elle change, on adapte `src/api/`.
 
-## Travailler sans Java
-
-`npm run demo` démarre l'interface et un serveur simulé, avec les mêmes comptes. Ses données repartent de zéro à chaque lancement. Il utilise aussi le port 8080 : l'arrêter avant de lancer le serveur Java.
-
 ## Organisation (MVC)
 
 | Rôle | Dossier | Contenu |
@@ -39,7 +35,7 @@ L'API est décrite dans [serveur/API.md](../serveur/API.md). Si elle change, on 
 | Contrôleur | `src/hooks/`, `src/auth/` | Actualisation périodique, session et rôles |
 | Vue | `src/pages/`, `src/composants/`, `src/styles.css` | Écrans et éléments réutilisables |
 
-`src/utils/` contient le formatage des textes et des dates. `mock-server/` contient le serveur simulé.
+`src/utils/` contient le formatage des textes et des dates.
 
 ## Points à savoir expliquer
 
@@ -50,12 +46,3 @@ L'API est décrite dans [serveur/API.md](../serveur/API.md). Si elle change, on 
 - **Concurrence** : l'interface ne propose que les équipes libres, mais c'est le serveur qui décide. S'il répond 409, le message apparaît dans la fenêtre.
 - **Rôles** : l'interface cache les actions interdites, et le serveur les refuse aussi (403). Cacher un bouton ne suffit pas à protéger une action.
 - **Proxy** (`vite.config.ts`) : le navigateur appelle `/api` sur le port 5173 et Vite transmet au serveur, ce qui évite les problèmes de CORS.
-
-## Scénarios de test avec le serveur simulé
-
-1. **Alerte** : `SERRE_02` dépasse le seuil de température peu après le démarrage, puis redevient normale, en alternance toutes les 90 secondes.
-2. **Capteur en panne** : `SERRE_04` n'a plus d'humidité de l'air.
-3. **Agent inactif** : `SERRE_06` ne répond jamais et n'a pas de nom. `SERRE_05` se coupe une minute sur deux.
-4. **Concurrence** : ouvrir deux fenêtres en `admin` et créer deux interventions. Ouvrir « Affecter une équipe » dans chaque fenêtre, choisir la **même** équipe, puis valider rapidement dans les deux. La seconde est refusée.
-5. **Rôles** : `technicien` ne voit ni l'affectation ni la page Utilisateurs.
-6. **Panne du serveur** : lancer `npm run mock` et `npm run dev` dans deux terminaux, puis arrêter le premier avec Ctrl+C.

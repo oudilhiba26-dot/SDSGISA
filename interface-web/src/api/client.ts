@@ -16,16 +16,26 @@ export const enregistrerSession = (s: Session | null) =>
 
 /** statut 0 = le serveur n'a pas répondu */
 export class ErreurApi extends Error {
-  constructor(public statut: number, message: string) {
+  constructor(
+    public statut: number,
+    message: string,
+  ) {
     super(message)
   }
 }
 const INJOIGNABLE = 'Le serveur central ne répond pas'
 
 let surSessionExpiree = () => {}
-export const definirSessionExpiree = (action: () => void) => { surSessionExpiree = action }
+export const definirSessionExpiree = (action: () => void) => {
+  surSessionExpiree = action
+}
 
-async function envoyer(methode: string, chemin: string, corps?: unknown, signal?: AbortSignal): Promise<Response> {
+async function envoyer(
+  methode: string,
+  chemin: string,
+  corps?: unknown,
+  signal?: AbortSignal,
+): Promise<Response> {
   const jeton = lireSession()?.jeton
   let reponse: Response
   try {
@@ -45,7 +55,10 @@ async function envoyer(methode: string, chemin: string, corps?: unknown, signal?
   if (reponse.ok) return reponse
 
   // Le serveur explique toujours l'erreur : {"erreur": "explication"}
-  const explication = await reponse.json().then((d) => d?.erreur as string | undefined, () => undefined)
+  const explication = await reponse.json().then(
+    (d) => d?.erreur as string | undefined,
+    () => undefined,
+  )
   // On compare les jetons : une réponse en retard ne doit pas fermer une session déjà quittée ou remplacée
   if (reponse.status === 401 && jeton && lireSession()?.jeton === jeton) surSessionExpiree()
   // Sans explication, une erreur 5xx vient du proxy de Vite : le serveur est arrêté
@@ -53,7 +66,12 @@ async function envoyer(methode: string, chemin: string, corps?: unknown, signal?
   throw new ErreurApi(reponse.status, explication ?? `Erreur ${reponse.status}`)
 }
 
-export async function requete<T>(methode: string, chemin: string, corps?: unknown, signal?: AbortSignal): Promise<T> {
+export async function requete<T>(
+  methode: string,
+  chemin: string,
+  corps?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const texte = await (await envoyer(methode, chemin, corps, signal)).text()
   if (!texte) return undefined as T
   try {

@@ -27,10 +27,22 @@ export function Connexion() {
         <img src="/serre.svg" alt="" width="56" height="56" />
         <h1>Gestion des serres</h1>
         {expiree && !erreur && <p role="status">Votre session est terminée, reconnectez-vous.</p>}
-        <label>Nom d'utilisateur<input name="nom" autoComplete="username" required autoFocus /></label>
-        <label>Mot de passe<input name="motDePasse" type="password" autoComplete="current-password" required /></label>
-        {erreur && <p className="erreur" role="alert">{erreur}</p>}
-        <button type="submit" disabled={envoi}>Se connecter</button>
+        <label>
+          Nom d'utilisateur
+          <input name="nom" autoComplete="username" required autoFocus />
+        </label>
+        <label>
+          Mot de passe
+          <input name="motDePasse" type="password" autoComplete="current-password" required />
+        </label>
+        {erreur && (
+          <p className="erreur" role="alert">
+            {erreur}
+          </p>
+        )}
+        <button type="submit" disabled={envoi}>
+          Se connecter
+        </button>
       </form>
     </main>
   )

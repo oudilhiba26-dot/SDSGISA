@@ -43,17 +43,30 @@ export function useSupervision() {
       api.interventions({}, signal),
     ])
     const ajouter = (n: Notification) => {
-      if (!m.notifications.has(n.cle)) m.notifications.set(n.cle, { ...n, message: `${nomDe(serres, n.serreId)} : ${n.message}` })
+      if (!m.notifications.has(n.cle))
+        m.notifications.set(n.cle, { ...n, message: `${nomDe(serres, n.serreId)} : ${n.message}` })
     }
 
     const recent = ilYaHeures(1)
     // Aussi les alertes terminées depuis moins d'une heure, pour ne pas manquer une coupure courte
     for (const a of toutesAlertes) {
       if (a.fin && a.fin < recent) continue
-      ajouter({ cle: `alerte-${a.numero}-${a.debut}`, type: a.type === 'AGENT_INACTIF' ? 'INACTIVITE' : 'ALERTE', serreId: a.serreId, message: decrireAlerte(a), date: a.debut })
+      ajouter({
+        cle: `alerte-${a.numero}-${a.debut}`,
+        type: a.type === 'AGENT_INACTIF' ? 'INACTIVITE' : 'ALERTE',
+        serreId: a.serreId,
+        message: decrireAlerte(a),
+        date: a.debut,
+      })
       // Une alerte d'inactivité terminée : l'agent répond de nouveau
       if (a.type === 'AGENT_INACTIF' && a.fin) {
-        ajouter({ cle: `reprise-${a.numero}-${a.debut}`, type: 'RETOUR', serreId: a.serreId, message: "l'agent répond de nouveau", date: a.fin })
+        ajouter({
+          cle: `reprise-${a.numero}-${a.debut}`,
+          type: 'RETOUR',
+          serreId: a.serreId,
+          message: "l'agent répond de nouveau",
+          date: a.fin,
+        })
       }
     }
 
@@ -62,8 +75,11 @@ export function useSupervision() {
       // Ces deux types ouvrent déjà une alerte sur le serveur : pas de doublon
       if (e.type === 'DEPASSEMENT_SEUIL' || e.type === 'CAPTEUR_DEFAILLANT') continue
       ajouter({
-        cle: `evt-${e.reception}-${e.serreId}-${e.type}-${e.capteur}-${e.message}`, serreId: e.serreId, date: e.reception,
-        type: e.type === 'RETOUR_NORMAL' || e.type === 'CAPTEUR_REPARE' ? 'RETOUR' : 'INFO', message: decrireEvenement(e),
+        cle: `evt-${e.reception}-${e.serreId}-${e.type}-${e.capteur}-${e.message}`,
+        serreId: e.serreId,
+        date: e.reception,
+        type: e.type === 'RETOUR_NORMAL' || e.type === 'CAPTEUR_REPARE' ? 'RETOUR' : 'INFO',
+        message: decrireEvenement(e),
       })
     }
 
@@ -71,13 +87,18 @@ export function useSupervision() {
       const quand = i.dernierChangement ?? i.creation
       if (quand < recent) continue
       ajouter({
-        cle: `int-${i.numero}-${i.etat}-${quand}`, type: 'INTERVENTION', serreId: i.serreId, date: quand,
+        cle: `int-${i.numero}-${i.etat}-${quand}`,
+        type: 'INTERVENTION',
+        serreId: i.serreId,
+        date: quand,
         message: `intervention ${i.numero} ${i.etat === 'CREEE' ? 'créée' : ETATS[i.etat].toLowerCase()}${i.etat === 'AFFECTEE' ? ` (${nomEquipe(i.equipe)})` : ''}`,
       })
     }
 
     // On ne garde que les 100 plus récentes à l'affichage
-    const notifications = [...m.notifications.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 100)
+    const notifications = [...m.notifications.values()]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 100)
     return { serres, alertes: toutesAlertes.filter((a) => !a.fin), interventions, notifications }
   }, [])
 

@@ -8,19 +8,35 @@ export const CAPTEURS: Record<Capteur, { nom: string; unite: string }> = {
 export const CLES = Object.keys(CAPTEURS) as Capteur[]
 const infoCapteur = (c: string | null) => CAPTEURS[c as Capteur] ?? { nom: c ?? 'Capteur', unite: '' }
 
-export const STATUTS: Record<StatutSerre, string> = { NORMAL: 'Normale', ALERTE: 'En alerte', INACTIF: 'Inactive' }
-export const ETATS: Record<EtatIntervention, string> = { CREEE: 'À affecter', AFFECTEE: 'Affectée', EN_COURS: 'En cours', CLOTUREE: 'Clôturée' }
+export const STATUTS: Record<StatutSerre, string> = {
+  NORMAL: 'Normale',
+  ALERTE: 'En alerte',
+  INACTIF: 'Inactive',
+}
+export const ETATS: Record<EtatIntervention, string> = {
+  CREEE: 'À affecter',
+  AFFECTEE: 'Affectée',
+  EN_COURS: 'En cours',
+  CLOTUREE: 'Clôturée',
+}
 export const ROLES: Record<Role, string> = { ADMINISTRATEUR: 'Administrateur', TECHNICIEN: 'Technicien' }
 
 /** EQUIPE_1 devient « Équipe 1 » */
-export const nomEquipe = (e: string | null) => (e ? e.replace(/^EQUIPE_/, 'Équipe ').replaceAll('_', ' ') : '–')
+export const nomEquipe = (e: string | null) =>
+  e ? e.replace(/^EQUIPE_/, 'Équipe ').replaceAll('_', ' ') : '–'
 export const nomSerre = (s: Pick<Serre, 'id' | 'nom'>) => s.nom ?? s.id
 export const nomDe = (serres: Serre[], id: string) => serres.find((s) => s.id === id)?.nom ?? id
 
 const nombre = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 export const fmt = (v: number | null | undefined) => (v == null ? '–' : nombre.format(v))
 
-const date = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const date = new Intl.DateTimeFormat('fr-FR', {
+  day: '2-digit',
+  month: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+})
 export const fmtDate = (iso: string | null) => (iso ? date.format(new Date(iso)) : '–')
 
 export function ilYA(iso: string | null) {
@@ -62,8 +78,12 @@ export function decrireAlerte(a: Alerte): string {
 }
 
 const EVENEMENTS: Record<string, string> = {
-  IDENTIFICATION: 'Agent connecté', DEPASSEMENT_SEUIL: 'Seuil dépassé', RETOUR_NORMAL: 'Retour à la normale',
-  CAPTEUR_DEFAILLANT: 'Capteur en panne', CAPTEUR_REPARE: 'Capteur réparé', EVENEMENT_CONFIGURE: 'Événement',
+  IDENTIFICATION: 'Agent connecté',
+  DEPASSEMENT_SEUIL: 'Seuil dépassé',
+  RETOUR_NORMAL: 'Retour à la normale',
+  CAPTEUR_DEFAILLANT: 'Capteur en panne',
+  CAPTEUR_REPARE: 'Capteur réparé',
+  EVENEMENT_CONFIGURE: 'Événement',
 }
 export function decrireEvenement(e: Evenement): string {
   if (e.type === 'EVENEMENT_CONFIGURE' && e.message) return e.message
@@ -73,13 +93,20 @@ export function decrireEvenement(e: Evenement): string {
 
 export type Niveau = 'ok' | 'haut' | 'bas' | 'seuil' | 'panne' | 'absent'
 export const NIVEAUX: Record<Niveau, string> = {
-  ok: 'Normal', haut: 'Trop élevé', bas: 'Trop bas', seuil: 'Hors seuil', panne: 'Capteur en panne', absent: 'Aucune mesure',
+  ok: 'Normal',
+  haut: 'Trop élevé',
+  bas: 'Trop bas',
+  seuil: 'Hors seuil',
+  panne: 'Capteur en panne',
+  absent: 'Aucune mesure',
 }
 /** L'état d'un capteur vient du serveur (pannes et alertes ouvertes), jamais d'un calcul de l'interface. */
 export function niveau(serre: Serre, capteur: Capteur, alertesOuvertes: Alerte[]): Niveau {
   if (serre.capteursEnPanne?.includes(capteur)) return 'panne'
   if (serre.valeurs?.[capteur] == null) return 'absent'
-  const a = alertesOuvertes.find((x) => x.serreId === serre.id && x.type === 'SEUIL_DEPASSE' && x.capteur === capteur)
+  const a = alertesOuvertes.find(
+    (x) => x.serreId === serre.id && x.type === 'SEUIL_DEPASSE' && x.capteur === capteur,
+  )
   if (!a) return 'ok'
   const s = lireSeuils(a.message)
   return !s ? 'seuil' : s.valeur > s.max ? 'haut' : 'bas'

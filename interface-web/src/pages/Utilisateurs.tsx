@@ -16,15 +16,34 @@ export function Utilisateurs() {
 
   return (
     <>
-      <div className="entete"><h1>Utilisateurs</h1><button onClick={() => setFenetre('')}>Ajouter un utilisateur</button></div>
+      <div className="entete">
+        <h1>Utilisateurs</h1>
+        <button onClick={() => setFenetre('')}>Ajouter un utilisateur</button>
+      </div>
       <div className="defilement">
         <table>
-          <thead><tr><th>Nom</th><th>Rôle</th><th><span className="lecteur">Action</span></th></tr></thead>
+          <thead>
+            <tr>
+              <th>Nom</th>
+              <th>Rôle</th>
+              <th>
+                <span className="lecteur">Action</span>
+              </th>
+            </tr>
+          </thead>
           <tbody>
             {comptes.map(([nom, role]) => (
               <tr key={nom}>
-                <td>{nom}{nom === session?.nom && ' (vous)'}</td><td>{ROLES[role] ?? role}</td>
-                <td><button className="lien" onClick={() => setFenetre(nom)}>Modifier</button></td>
+                <td>
+                  {nom}
+                  {nom === session?.nom && ' (vous)'}
+                </td>
+                <td>{ROLES[role] ?? role}</td>
+                <td>
+                  <button className="lien" onClick={() => setFenetre(nom)}>
+                    Modifier
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -32,7 +51,10 @@ export function Utilisateurs() {
       </div>
 
       {fenetre !== null && (
-        <Modale titre={fenetre ? `Modifier ${fenetre}` : 'Ajouter un utilisateur'} action={fenetre ? 'Enregistrer' : 'Ajouter'} onFermer={() => setFenetre(null)}
+        <Modale
+          titre={fenetre ? `Modifier ${fenetre}` : 'Ajouter un utilisateur'}
+          action={fenetre ? 'Enregistrer' : 'Ajouter'}
+          onFermer={() => setFenetre(null)}
           onValider={async (f) => {
             const nom = fenetre || String(f.get('nom')).trim()
             if (!nom) throw new Error('Le nom est obligatoire')
@@ -42,12 +64,28 @@ export function Utilisateurs() {
             const role = fenetre === session?.nom ? session.role : (f.get('role') as Role)
             await api.enregistrerUtilisateur(nom, String(f.get('motDePasse')), role)
             recharger()
-          }}>
-          {!fenetre && <label>Nom<input name="nom" required maxLength={30} autoComplete="off" /></label>}
-          <label>{fenetre ? 'Nouveau mot de passe' : 'Mot de passe'}<input name="motDePasse" type="password" required autoComplete="new-password" /></label>
+          }}
+        >
+          {!fenetre && (
+            <label>
+              Nom
+              <input name="nom" required maxLength={30} autoComplete="off" />
+            </label>
+          )}
+          <label>
+            {fenetre ? 'Nouveau mot de passe' : 'Mot de passe'}
+            <input name="motDePasse" type="password" required minLength={6} autoComplete="new-password" />
+          </label>
           {fenetre !== session?.nom && (
-            <label>Rôle
-              <select name="role" defaultValue={(fenetre && donnees[fenetre]) || 'TECHNICIEN'}>{Object.entries(ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+            <label>
+              Rôle
+              <select name="role" defaultValue={(fenetre && donnees[fenetre]) || 'TECHNICIEN'}>
+                {Object.entries(ROLES).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
             </label>
           )}
         </Modale>

@@ -1,6 +1,16 @@
 // Une fonction par adresse du serveur. Si l'API change, c'est ici qu'on l'adapte.
 import { requete, telecharger } from './client'
-import type { Alerte, Evenement, Intervention, Mesure, Role, Serre, Session, Statistiques, TypeExport } from './types'
+import type {
+  Alerte,
+  Evenement,
+  Intervention,
+  Mesure,
+  Role,
+  Serre,
+  Session,
+  Statistiques,
+  TypeExport,
+} from './types'
 
 const parametres = (p: Record<string, string | boolean | undefined>) => {
   const q = new URLSearchParams()
@@ -18,7 +28,12 @@ export const api = {
   mesures: (serreId: string, depuis: string, signal?: Signal) =>
     requete<Mesure[]>('GET', `/serres/${e(serreId)}/mesures${parametres({ depuis })}`, undefined, signal),
   statistiques: (serreId: string, depuis: string, signal?: Signal) =>
-    requete<Statistiques>('GET', `/serres/${e(serreId)}/statistiques${parametres({ depuis })}`, undefined, signal),
+    requete<Statistiques>(
+      'GET',
+      `/serres/${e(serreId)}/statistiques${parametres({ depuis })}`,
+      undefined,
+      signal,
+    ),
 
   alertes: (o: { serre?: string; ouvertes?: boolean }, signal?: Signal) =>
     requete<Alerte[]>('GET', `/alertes${parametres(o)}`, undefined, signal),
@@ -27,8 +42,10 @@ export const api = {
 
   interventions: (o: { serre?: string }, signal?: Signal) =>
     requete<Intervention[]>('GET', `/interventions${parametres(o)}`, undefined, signal),
-  creerIntervention: (serreId: string, description: string) => requete<unknown>('POST', '/interventions', { serreId, description }),
-  affecter: (numero: number, equipe: string) => requete<unknown>('POST', `/interventions/${numero}/affectation`, { equipe }),
+  creerIntervention: (serreId: string, description: string) =>
+    requete<unknown>('POST', '/interventions', { serreId, description }),
+  affecter: (numero: number, equipe: string) =>
+    requete<unknown>('POST', `/interventions/${numero}/affectation`, { equipe }),
   prendreEnCharge: (numero: number) => requete<unknown>('POST', `/interventions/${numero}/prise-en-charge`),
   cloturer: (numero: number) => requete<unknown>('POST', `/interventions/${numero}/cloture`),
   equipesLibres: (signal?: Signal) => requete<string[]>('GET', '/equipes-libres', undefined, signal),

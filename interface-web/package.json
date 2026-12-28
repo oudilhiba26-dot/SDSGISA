@@ -5,8 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "mock": "node mock-server/server.mjs",
-    "demo": "concurrently -n api,web -c yellow,green \"npm:mock\" \"npm:dev\"",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },
@@ -21,7 +19,6 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
-    "concurrently": "^10.1.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
