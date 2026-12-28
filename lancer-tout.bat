@@ -6,7 +6,7 @@ if not exist serveur\out mkdir serveur\out
 javac --release 11 -encoding UTF-8 -sourcepath serveur\src -d serveur\out serveur\src\serveur\ServeurCentral.java serveur\src\client\ClientRmi.java
 if errorlevel 1 goto erreur
 if not exist agents\out mkdir agents\out
-javac -encoding UTF-8 -d agents\out agents\src\agent\*.java
+javac --release 11 -encoding UTF-8 -d agents\out agents\src\agent\*.java
 if errorlevel 1 goto erreur
 
 start "SERVEUR CENTRAL" /d serveur cmd /k java -cp out serveur.ServeurCentral config/serveur.properties
