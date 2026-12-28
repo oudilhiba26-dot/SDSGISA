@@ -41,13 +41,13 @@ export function Historique() {
         return { stats, lignes: trier(l, (m) => m.date).map((m) => [fmtDate(m.date), ...CLES.map((c) => (m[c] == null ? 'Panne' : fmt(m[c])))]) }
       }
       case 'alertes':
-        return { lignes: trier((await api.alertes({ serre }, signal)).filter((a) => !a.fin || a.fin >= depuis), (a) => a.debut)
+        return { lignes: trier((await api.alertes({ serre }, signal)).filter((a) => a.debut >= depuis), (a) => a.debut)
           .map((a) => [fmtDate(a.debut), a.fin ? fmtDate(a.fin) : 'En cours', nomDe(serres, a.serreId), decrireAlerte(a)]) }
       case 'evenements':
         return { lignes: trier(await api.evenements({ serre, depuis }, signal), (e) => e.reception)
           .map((e) => [fmtDate(e.reception), fmtDate(e.date), nomDe(serres, e.serreId), decrireEvenement(e)]) }
       case 'interventions':
-        return { lignes: trier((await api.interventions({ serre }, signal)).filter((i) => i.etat !== 'CLOTUREE' || (i.dernierChangement ?? i.creation) >= depuis), (i) => i.creation)
+        return { lignes: trier((await api.interventions({ serre }, signal)).filter((i) => i.creation >= depuis), (i) => i.creation)
           .map((i) => [fmtDate(i.creation), fmtDate(i.dernierChangement), nomDe(serres, i.serreId), i.description, nomEquipe(i.equipe), ETATS[i.etat]]) }
     }
   }, `${onglet}/${serre}/${heures}`, heures === 1 ? 15000 : 60000)

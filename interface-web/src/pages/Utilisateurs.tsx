@@ -44,7 +44,7 @@ export function Utilisateurs() {
             recharger()
           }}>
           {!fenetre && <label>Nom<input name="nom" required maxLength={30} autoComplete="off" /></label>}
-          <label>{fenetre ? 'Nouveau mot de passe' : 'Mot de passe'}<input name="motDePasse" type="password" required autoComplete="new-password" /></label>
+          <label>{fenetre ? 'Nouveau mot de passe' : 'Mot de passe'}<input name="motDePasse" type="password" required minLength={6} autoComplete="new-password" /></label>
           {fenetre !== session?.nom && (
             <label>Rôle
               <select name="role" defaultValue={(fenetre && donnees[fenetre]) || 'TECHNICIEN'}>{Object.entries(ROLES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>

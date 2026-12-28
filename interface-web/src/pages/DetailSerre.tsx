@@ -82,7 +82,7 @@ export function DetailSerre() {
           ))}
         </ul>
       )}
-      {creation && <NouvelleIntervention serreId={id} description={actives.map(decrireAlerte).join('\n')} onFermer={() => setCreation(false)} />}
+      {creation && <NouvelleIntervention serreId={id} description={actives.map(decrireAlerte).join(', ')} onFermer={() => setCreation(false)} />}
     </>
   )
 }
