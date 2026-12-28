@@ -8,11 +8,17 @@ export const PERIODE = Number(import.meta.env.VITE_PERIODE_MS) || 5000
  * - la requête suivante ne part qu'une fois la précédente terminée.
  * - en cas d'échec, les dernières données connues restent affichées.
  */
-export function useActualisation<T>(charger: (signal: AbortSignal) => Promise<T>, cle = '', periode = PERIODE) {
+export function useActualisation<T>(
+  charger: (signal: AbortSignal) => Promise<T>,
+  cle = '',
+  periode = PERIODE,
+) {
   const [etat, setEtat] = useState<{ cle: string; donnees?: T; erreur?: Error }>({ cle })
   const [relance, setRelance] = useState(0)
   const chargerRef = useRef(charger)
-  useEffect(() => { chargerRef.current = charger })
+  useEffect(() => {
+    chargerRef.current = charger
+  })
 
   useEffect(() => {
     const annulation = new AbortController()
@@ -29,7 +35,10 @@ export function useActualisation<T>(charger: (signal: AbortSignal) => Promise<T>
       if (!annulation.signal.aborted) minuterie = window.setTimeout(executer, periode)
     }
     executer()
-    return () => { annulation.abort(); clearTimeout(minuterie) }
+    return () => {
+      annulation.abort()
+      clearTimeout(minuterie)
+    }
   }, [cle, periode, relance])
 
   const recharger = useCallback(() => setRelance((n) => n + 1), [])

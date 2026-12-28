@@ -8,9 +8,14 @@ import { Attente } from './Commun'
 /** Chaque compte a sa propre liste de notifications lues */
 const cleLues = (nom = '') => `serres.notificationsLues.${nom}`
 const lireLues = (nom?: string): Set<string> => {
-  try { return new Set(JSON.parse(localStorage.getItem(cleLues(nom)) ?? '[]')) } catch { return new Set() }
+  try {
+    return new Set(JSON.parse(localStorage.getItem(cleLues(nom)) ?? '[]'))
+  } catch {
+    return new Set()
+  }
 }
-const lien = (n: Notification) => (n.type === 'INTERVENTION' ? '/interventions' : `/serres/${encodeURIComponent(n.serreId)}`)
+const lien = (n: Notification) =>
+  n.type === 'INTERVENTION' ? '/interventions' : `/serres/${encodeURIComponent(n.serreId)}`
 const AUCUNE: Notification[] = []
 
 /** Mise en page commune : menu, notifications, état de la connexion au serveur. */
@@ -41,13 +46,20 @@ export function Cadre() {
     return () => clearTimeout(m)
   }, [annonces])
 
-  useEffect(() => { setOuvert(false); window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => {
+    setOuvert(false)
+    window.scrollTo(0, 0)
+  }, [pathname])
 
   const basculer = () => {
     if (ouvert) {
       const cles = notifications.map((n) => n.cle)
       setLues(new Set(cles))
-      try { localStorage.setItem(cleLues(session?.nom), JSON.stringify(cles)) } catch { /* stockage indisponible */ }
+      try {
+        localStorage.setItem(cleLues(session?.nom), JSON.stringify(cles))
+      } catch {
+        /* stockage indisponible */
+      }
     } else {
       setAnnonces([])
     }
@@ -57,20 +69,43 @@ export function Cadre() {
   return (
     <div className="cadre">
       <header className="menu">
-        <Link to="/" className="marque"><img src="/serre.svg" alt="" width="30" height="30" />Gestion des serres</Link>
+        <Link to="/" className="marque">
+          <img src="/serre.svg" alt="" width="30" height="30" />
+          Gestion des serres
+        </Link>
         <nav aria-label="Menu principal">
-          <NavLink to="/" end>Serres</NavLink>
+          <NavLink to="/" end>
+            Serres
+          </NavLink>
           <NavLink to="/alertes">Alertes</NavLink>
           <NavLink to="/interventions">Interventions</NavLink>
           <NavLink to="/historique">Historique</NavLink>
           {estAdmin && <NavLink to="/utilisateurs">Utilisateurs</NavLink>}
         </nav>
         <div className="menu-actions">
-          <button className="bouton-menu" onClick={basculer} aria-expanded={ouvert} aria-controls="notifications">
-            Notifications{nonLues > 0 && <span className="pastille">{nonLues}<span className="lecteur"> non lues</span></span>}
+          <button
+            className="bouton-menu"
+            onClick={basculer}
+            aria-expanded={ouvert}
+            aria-controls="notifications"
+          >
+            Notifications
+            {nonLues > 0 && (
+              <span className="pastille">
+                {nonLues}
+                <span className="lecteur"> non lues</span>
+              </span>
+            )}
           </button>
-          {session && <span className="compte"><strong>{session.nom}</strong><small>{ROLES[session.role]}</small></span>}
-          <button className="bouton-menu" onClick={deconnexion}>Se déconnecter</button>
+          {session && (
+            <span className="compte">
+              <strong>{session.nom}</strong>
+              <small>{ROLES[session.role]}</small>
+            </span>
+          )}
+          <button className="bouton-menu" onClick={deconnexion}>
+            Se déconnecter
+          </button>
         </div>
       </header>
 
@@ -87,7 +122,10 @@ export function Cadre() {
             {notifications.map((n) => (
               <li key={n.cle} className={lues.has(n.cle) ? '' : 'non-lue'}>
                 <Link to={lien(n)} onClick={basculer} className={`notif notif-${n.type}`}>
-                  <span>{n.message}</span><time dateTime={n.date} title={fmtDate(n.date)}>{ilYA(n.date)}</time>
+                  <span>{n.message}</span>
+                  <time dateTime={n.date} title={fmtDate(n.date)}>
+                    {ilYA(n.date)}
+                  </time>
                 </Link>
               </li>
             ))}
@@ -96,10 +134,20 @@ export function Cadre() {
       )}
 
       <div className="annonces" role="status">
-        {annonces.map((n) => <Link key={n.cle} to={lien(n)} className={`notif notif-${n.type}`} onClick={() => setAnnonces([])}>{n.message}</Link>)}
+        {annonces.map((n) => (
+          <Link key={n.cle} to={lien(n)} className={`notif notif-${n.type}`} onClick={() => setAnnonces([])}>
+            {n.message}
+          </Link>
+        ))}
       </div>
 
-      <main>{donnees ? <Outlet context={{ ...donnees, recharger } satisfies Supervision} /> : <Attente erreur={erreur} />}</main>
+      <main>
+        {donnees ? (
+          <Outlet context={{ ...donnees, recharger } satisfies Supervision} />
+        ) : (
+          <Attente erreur={erreur} />
+        )}
+      </main>
     </div>
   )
 }

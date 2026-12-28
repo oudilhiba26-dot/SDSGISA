@@ -20,8 +20,18 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
   const [session, setSession] = useState(lireSession)
   const [expiree, setExpiree] = useState(false)
 
-  const oublier = () => { enregistrerSession(null); setSession(null) }
-  useEffect(() => definirSessionExpiree(() => { setExpiree(true); oublier() }), [])
+  const oublier = () => {
+    enregistrerSession(null)
+    setSession(null)
+  }
+  useEffect(
+    () =>
+      definirSessionExpiree(() => {
+        setExpiree(true)
+        oublier()
+      }),
+    [],
+  )
 
   const connexion = async (nom: string, motDePasse: string) => {
     const s = await api.connexion(nom, motDePasse)
@@ -29,9 +39,18 @@ export function FournisseurAuth({ children }: { children: ReactNode }) {
     setExpiree(false)
     setSession(s)
   }
-  const deconnexion = () => { api.deconnexion().catch(() => {}); oublier() }
+  const deconnexion = () => {
+    api.deconnexion().catch(() => {})
+    oublier()
+  }
 
-  return <Contexte value={{ session, estAdmin: session?.role === 'ADMINISTRATEUR', expiree, connexion, deconnexion }}>{children}</Contexte>
+  return (
+    <Contexte
+      value={{ session, estAdmin: session?.role === 'ADMINISTRATEUR', expiree, connexion, deconnexion }}
+    >
+      {children}
+    </Contexte>
+  )
 }
 
 export function useAuth() {

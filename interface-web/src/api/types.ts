@@ -5,7 +5,12 @@ export type StatutSerre = 'NORMAL' | 'ALERTE' | 'INACTIF'
 export type Capteur = 'temperature' | 'humiditeAir' | 'humiditeSol'
 export type Valeurs = Record<Capteur, number | null>
 
-export interface Session { jeton: string; nom: string; role: Role; expiration: string }
+export interface Session {
+  jeton: string
+  nom: string
+  role: Role
+  expiration: string
+}
 
 export interface Serre {
   id: string
@@ -48,7 +53,12 @@ export interface Alerte {
 }
 
 export type TypeEvenement =
-  | 'IDENTIFICATION' | 'DEPASSEMENT_SEUIL' | 'RETOUR_NORMAL' | 'CAPTEUR_DEFAILLANT' | 'CAPTEUR_REPARE' | 'EVENEMENT_CONFIGURE'
+  | 'IDENTIFICATION'
+  | 'DEPASSEMENT_SEUIL'
+  | 'RETOUR_NORMAL'
+  | 'CAPTEUR_DEFAILLANT'
+  | 'CAPTEUR_REPARE'
+  | 'EVENEMENT_CONFIGURE'
 
 export interface Evenement {
   reception: string
