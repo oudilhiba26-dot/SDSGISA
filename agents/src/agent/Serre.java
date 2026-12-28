@@ -2,8 +2,6 @@ package agent;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
 
 /**
  * L'état partagé entre tous les threads de l'agent :
@@ -12,17 +10,17 @@ import java.util.concurrent.LinkedBlockingQueue;
 public class Serre {
     private final ConfigAgent config;
 
-    final String id;
-    final String nom;
-    final String site;
-    final double surface;
+    private final String id;
+    private final String nom;
+    private final String site;
+    private final double surface;
 
-    final Capteur temperature;
-    final Capteur humiditeAir;
-    final Capteur humiditeSol;
+    private final Capteur temperature;
+    private final Capteur humiditeAir;
+    private final Capteur humiditeSol;
 
     /** Boîte aux lettres entre les threads qui créent des événements et le thread TCP. */
-    final BlockingQueue<String> fileEvenements = new LinkedBlockingQueue<>();
+    private final FileEvenements fileEvenements = new FileEvenements();
 
     /** volatile : un changement fait par un thread est vu tout de suite par les autres. */
     private volatile long finCoupure = 0;
@@ -37,6 +35,9 @@ public class Serre {
         humiditeAir = creerCapteur(config, "humiditeAir");
         humiditeSol = creerCapteur(config, "humiditeSol");
         config.verifierScenarios();
+        if (surface <= 0) {
+            throw new IllegalArgumentException("serre.surface doit etre plus grande que 0");
+        }
     }
 
     private static Capteur creerCapteur(ConfigAgent config, String nom) {
@@ -45,12 +46,52 @@ public class Serre {
         if (seuilMin >= seuilMax) {
             throw new IllegalArgumentException(nom + ".seuilMin doit etre plus petit que " + nom + ".seuilMax");
         }
+        double variation = config.decimal(nom + ".variation");
+        double marge = config.decimal("alerte.margeRetour");
+        if (variation < 0) {
+            throw new IllegalArgumentException(nom + ".variation doit etre positive");
+        }
+        if (marge < 0 || marge * 2 >= seuilMax - seuilMin) {
+            throw new IllegalArgumentException("alerte.margeRetour est negative ou trop grande pour " + nom);
+        }
         return new Capteur(nom,
                 config.decimal(nom + ".normale"),
-                config.decimal(nom + ".variation"),
+                variation,
                 seuilMin,
                 seuilMax,
-                config.decimal("alerte.margeRetour"));
+                marge);
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getNom() {
+        return nom;
+    }
+
+    public String getSite() {
+        return site;
+    }
+
+    public double getSurface() {
+        return surface;
+    }
+
+    public Capteur getTemperature() {
+        return temperature;
+    }
+
+    public Capteur getHumiditeAir() {
+        return humiditeAir;
+    }
+
+    public Capteur getHumiditeSol() {
+        return humiditeSol;
+    }
+
+    public FileEvenements getFileEvenements() {
+        return fileEvenements;
     }
 
     public List<Capteur> capteurs() {
@@ -63,7 +104,7 @@ public class Serre {
     public void publier(TypeEvenement type, Capteur capteur, String message) {
         String nomCapteur = (capteur == null) ? null : capteur.getNom();
         Double valeur = (capteur == null) ? null : capteur.lire();
-        fileEvenements.add(Json.evenement(id, type, nomCapteur, valeur, message));
+        fileEvenements.deposer(Json.evenement(id, type, nomCapteur, valeur, message));
     }
 
     // ---------- Panne de capteur ----------

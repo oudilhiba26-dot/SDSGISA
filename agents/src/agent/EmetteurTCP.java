@@ -33,7 +33,7 @@ public class EmetteurTCP implements Runnable {
         try {
             envoyerJusquaReponse(Json.identification(serre)); // toujours le premier message
             while (!Thread.currentThread().isInterrupted()) {
-                String evenement = serre.fileEvenements.take(); // dort tant que la file est vide
+                String evenement = serre.getFileEvenements().prendre(); // dort tant que la file est vide
                 envoyerJusquaReponse(evenement);
             }
         } catch (InterruptedException e) {
